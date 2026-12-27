@@ -1,0 +1,3824 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2c4d">
+<meta name="description" content="نظام إدارة النقل — خطة التحميل اليومي، الأسطول، التقارير والبوالص.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="إدارة النقل">
+<title>إدارة النقل</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+<style>
+:root{
+  --navy:#0f2c4d; --navy-2:#163a63; --accent:#38bdf8; --accent-2:#0ea5e9;
+  --ok:#15803d; --ok-bg:#dcfce7; --warn:#b45309; --warn-bg:#fef3c7;
+  --bad:#b91c1c; --bad-bg:#fee2e2; --info-bg:#e0f2fe;
+  --bg:#eef2f7; --card:#ffffff; --line:#e2e8f0; --muted:#64748b; --text:#0f172a;
+  --radius:16px; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
+  background:var(--bg); color:var(--text); font-size:15px; line-height:1.6;
+  -webkit-tap-highlight-color:transparent; overscroll-behavior-y:none;
+}
+body.no-scroll{overflow:hidden}
+h1,h2,h3,h4,h5{margin:0;font-weight:700;line-height:1.35}
+a{color:var(--accent-2);text-decoration:none}
+button{font-family:inherit}
+.hidden{display:none !important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- شاشة الدخول ---------- */
+#loginScreen{
+  min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
+  padding:20px; background:radial-gradient(1200px 600px at 50% -10%,#1e4b7a 0%,var(--navy) 55%,#081a2e 100%);
+}
+.login-card{
+  width:100%; max-width:400px; background:var(--card); border-radius:22px; padding:28px 22px 24px;
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.55);
+}
+.login-logo{width:64px;height:64px;border-radius:18px;background:var(--navy);display:grid;place-items:center;margin:0 auto 14px}
+.login-logo svg{width:38px;height:38px}
+.login-card h1{font-size:20px;text-align:center;color:var(--navy)}
+.login-card .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
+.remember-row{display:flex;align-items:center;gap:8px;font-size:13px;color:#334155;margin:2px 0 14px;cursor:pointer}
+.remember-row input{width:16px;height:16px;accent-color:#0f2c4d;margin:0}
+
+/* ---------- عناصر النموذج ---------- */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px}
+.field .hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=search],select,textarea{
+  width:100%; padding:11px 12px; border:1.5px solid var(--line); border-radius:12px; background:#fff;
+  font-family:inherit; font-size:14.5px; color:var(--text); transition:border-color .15s, box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(14,165,233,.15)}
+input:disabled,select:disabled{background:#f8fafc;color:#94a3b8}
+select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:left 12px center;padding-left:34px}
+textarea{min-height:70px;resize:vertical}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.form-grid .full{grid-column:1/-1}
+@media(max-width:560px){.form-grid{grid-template-columns:1fr}}
+
+/* ---------- أزرار ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;border:none;cursor:pointer;
+  padding:11px 18px;border-radius:12px;font-size:14.5px;font-weight:700;transition:transform .08s,filter .15s,background .15s;
+  background:#e2e8f0;color:#0f172a;
+}
+.btn:active{transform:scale(.985)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{background:linear-gradient(180deg,#1d5f96,#123f68);color:#fff;box-shadow:0 6px 16px -8px rgba(18,63,104,.9)}
+.btn-accent{background:linear-gradient(180deg,#38bdf8,#0ea5e9);color:#04283d}
+.btn-ghost{background:#fff;border:1.5px solid var(--line);color:#334155}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-bad{background:var(--bad);color:#fff}
+.btn-sm{padding:7px 12px;font-size:13px;border-radius:10px}
+.btn-block{width:100%}
+.btn-icon{width:38px;height:38px;padding:0;border-radius:10px}
+
+/* ---------- الهيكل ---------- */
+#appShell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:76px}
+@media(min-width:900px){#appShell{padding-bottom:0}}
+.topbar{
+  position:sticky;top:0;z-index:40;background:linear-gradient(180deg,var(--navy),#123253);color:#fff;
+  padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 18px -12px rgba(0,0,0,.6);
+  padding-top:calc(12px + env(safe-area-inset-top));
+}
+.topbar .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15.5px;white-space:nowrap}
+.topbar .brand svg{width:26px;height:26px}
+.topbar .spacer{flex:1}
+.month-select{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:10px;
+  padding:7px 10px;font-size:13.5px;font-weight:700;width:auto;min-width:96px;max-width:120px;flex:0 0 auto;
+}
+.topbar .brand{flex:0 0 auto}
+.topbar .user-chip{flex:0 0 auto;max-width:170px}
+.topbar .user-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.month-select option{color:#0f172a}
+.user-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border-radius:999px;padding:5px 12px 5px 6px;font-size:12.5px}
+.user-chip .avatar{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#04283d;display:grid;place-items:center;font-weight:800;font-size:12px}
+.icon-btn{background:transparent;border:none;color:#fff;padding:8px;border-radius:10px;cursor:pointer;display:grid;place-items:center}
+.icon-btn:hover{background:rgba(255,255,255,.12)}
+.icon-btn svg{width:20px;height:20px}
+
+main{flex:1;padding:16px;max-width:1180px;margin:0 auto;width:100%}
+.screen{display:none}
+.screen.active{display:block;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- بطاقات ---------- */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.8);padding:16px;margin-bottom:14px}
+.card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card-head h2{font-size:16px;color:var(--navy)}
+.card-head .spacer{flex:1}
+.card-sub{font-size:12.5px;color:var(--muted)}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:14px;padding:13px 14px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.8);position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--accent)}
+.kpi.k-ok::after{background:var(--ok)} .kpi.k-warn::after{background:var(--warn)}
+.kpi.k-bad::after{background:var(--bad)} .kpi.k-navy::after{background:var(--navy)}
+.kpi .label{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.kpi .value{font-size:22px;font-weight:800;color:var(--navy);letter-spacing:-.5px}
+.kpi .foot{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* ---------- جداول ---------- */
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#fff;-webkit-overflow-scrolling:touch}
+table.data{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+table.data thead th{
+  background:#f8fafc;color:#475569;font-weight:700;text-align:right;padding:10px 10px;white-space:nowrap;
+  border-bottom:1px solid var(--line);position:sticky;top:0;font-size:12px;
+}
+table.data tbody td{padding:9px 10px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+table.data tbody tr:hover{background:#f8fbff}
+table.data tbody tr:last-child td{border-bottom:none}
+table.data tfoot td{padding:10px;font-weight:800;background:#f8fafc;border-top:2px solid var(--line)}
+.num{font-variant-numeric:tabular-nums}
+span.num{display:inline-block;direction:ltr;text-align:left}
+td.num,th.num{direction:ltr;text-align:left}
+.ellipsis{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.b-ok{background:var(--ok-bg);color:var(--ok)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-bad{background:var(--bad-bg);color:var(--bad)}
+.b-info{background:var(--info-bg);color:#0369a1}
+.b-mute{background:#f1f5f9;color:#64748b}
+
+/* ---------- فلاتر ---------- */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{
+  padding:7px 13px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-size:12.5px;
+  font-weight:700;color:#475569;cursor:pointer;white-space:nowrap;
+}
+.chip.active{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip .c{opacity:.75;font-size:11px}
+
+/* ---------- شريط التنقل ---------- */
+.tabbar{
+  position:fixed;bottom:0;inset-inline:0;z-index:45;background:#fff;border-top:1px solid var(--line);
+  display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px -14px rgba(0,0,0,.4);
+}
+.tabbar button{
+  flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:6px 2px;color:#94a3b8;font-size:10.5px;font-weight:700;cursor:pointer;border-radius:10px;
+}
+.tabbar button svg{width:21px;height:21px}
+.tabbar button.active{color:var(--navy-2);background:#f1f5f9}
+@media(min-width:900px){
+  .tabbar{position:sticky;top:0;border-top:none;border-bottom:1px solid var(--line);padding:0 16px;justify-content:center;gap:6px;box-shadow:none}
+  .tabbar button{flex:0 0 auto;flex-direction:row;font-size:13px;padding:12px 16px;gap:7px}
+  #appShell{padding-bottom:0}
+}
+
+/* ---------- مودال ---------- */
+.modal-backdrop{position:fixed;inset:0;background:rgba(8,23,42,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0;backdrop-filter:blur(2px)}
+@media(min-width:640px){.modal-backdrop{align-items:center;padding:20px}}
+.modal{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3);animation:slideUp .2s ease-out}
+@media(min-width:640px){.modal{border-radius:20px}}
+@keyframes slideUp{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2;border-radius:20px 20px 0 0}
+.modal-head h3{font-size:16px;color:var(--navy);flex:1}
+.modal-body{padding:16px 18px}
+.modal-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px;position:sticky;bottom:0;background:#fff}
+.modal-foot .btn{flex:1}
+
+/* ---------- تاني ---------- */
+.toast-wrap{position:fixed;top:calc(14px + env(safe-area-inset-top));inset-inline:14px;z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:#0f172a;color:#fff;padding:12px 15px;border-radius:12px;font-size:13.5px;box-shadow:0 12px 30px -12px rgba(0,0,0,.6);display:flex;gap:9px;align-items:flex-start;animation:fade .2s;max-width:520px;margin:0 auto;width:100%}
+.toast.ok{background:#14532d} .toast.err{background:#7f1d1d} .toast.warn{background:#78350f}
+.toast .ico{flex:0 0 auto;margin-top:1px}
+
+.empty{text-align:center;padding:34px 16px;color:var(--muted)}
+.empty svg{width:46px;height:46px;opacity:.35;margin-bottom:8px}
+.loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:40px;color:var(--muted);font-size:13.5px}
+.spinner{width:20px;height:20px;border:2.5px solid #cbd5e1;border-top-color:var(--navy-2);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.skeleton{background:linear-gradient(90deg,#eef2f7,#f8fafc,#eef2f7);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px;height:14px}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.offline-bar{background:#78350f;color:#fde68a;font-size:12.5px;padding:7px 16px;text-align:center;font-weight:700}
+.price-box{background:linear-gradient(180deg,#f0f9ff,#e0f2fe);border:1px solid #bae6fd;border-radius:14px;padding:12px 14px;margin:4px 0 12px}
+.price-row{display:flex;justify-content:space-between;font-size:13px;padding:2px 0;color:#0c4a6e}
+.price-row.total{border-top:1px dashed #7dd3fc;margin-top:6px;padding-top:7px;font-weight:800;font-size:15px}
+.match-note{font-size:12px;color:#0369a1;margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.warn-note{font-size:12px;background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:10px;margin-top:8px}
+.danger-note{font-size:12px;background:var(--bad-bg);color:var(--bad);padding:8px 10px;border-radius:10px;margin-top:8px}
+.sec-title{font-size:13px;font-weight:800;color:var(--navy);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+.sec-title::before{content:"";width:4px;height:15px;background:var(--accent);border-radius:2px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #e2e8f0;font-size:13.5px}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--muted)} .kv .v{font-weight:700}
+.chart-box{position:relative;height:260px;width:100%}
+.list-mobile .row-card{background:#fff;border-radius:12px;border:1px solid var(--line);padding:11px 12px;margin-bottom:8px}
+.list-mobile .row-card .top{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13.5px}
+.list-mobile .row-card .meta{font-size:12px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.list-mobile .row-card .bottom{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+@media(max-width:700px){.hide-sm{display:none}}
+@media(max-width:1420px){.hide-md{display:none}}
+@media(max-width:560px){
+  .topbar{gap:8px;padding-inline:12px}
+  .topbar .brand span{display:none}
+  .topbar .user-chip span:last-child{display:none}
+  .topbar .user-chip{padding:4px}
+  .tabbar button{font-size:10px}
+}
+@media(min-width:701px){.show-sm{display:none}}
+
+/* ---------- تخطيط الصفحات والقائمة الجانبية ---------- */
+.layout{display:flex;flex:1;align-items:flex-start;width:100%}
+main{flex:1;min-width:0}
+.sidenav{display:none}
+@media(min-width:900px){
+  .sidenav{
+    display:flex;flex-direction:column;gap:2px;width:240px;flex:0 0 240px;background:#fff;
+    border-inline-start:1px solid var(--line);padding:18px 12px;position:sticky;top:0;
+    height:100vh;height:100dvh;overflow-y:auto;
+  }
+  .sidenav .brand-mini{display:flex;align-items:center;gap:9px;font-weight:800;color:var(--navy);font-size:14px;padding:0 10px 14px}
+  .sidenav .brand-mini svg{width:22px;height:22px;background:var(--navy);border-radius:8px;padding:4px;box-sizing:content-box}
+  .sidenav .nav-title{font-size:10.5px;color:var(--muted);font-weight:700;margin:14px 12px 6px;letter-spacing:.3px}
+  .sidenav .nav-item{
+    display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;color:#475569;
+    font-weight:700;font-size:13.5px;cursor:pointer;border:none;background:none;width:100%;text-align:right;font-family:inherit;
+  }
+  .sidenav .nav-item svg{width:19px;height:19px;flex:0 0 auto}
+  .sidenav .nav-item:hover{background:#f8fafc}
+  .sidenav .nav-item.active{background:linear-gradient(270deg,#e0f2fe,#f0f9ff);color:var(--navy);box-shadow:inset -3px 0 0 var(--accent-2)}
+  .sidenav .nav-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+  .tabbar{display:none !important}
+  #appShell{padding-bottom:0}
+  .page-head h1{font-size:22px}
+}
+.page-head{display:flex;align-items:center;gap:12px;margin:2px 0 14px}
+.page-head h1{font-size:19px;color:var(--navy);letter-spacing:-.3px}
+.page-head .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+.page-head .spacer{flex:1}
+@media(max-width:899px){.page-head h1{font-size:17px}}
+
+/* ---------- شاشة الأسعار ---------- */
+.price-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.price-bar .field{margin:0;min-width:150px;flex:1}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pager .info{font-size:12px;color:var(--muted)}
+.pager .btns{display:flex;gap:6px;flex-wrap:wrap}
+.price-edit{width:104px;padding:5px 7px;border-radius:8px;border:1.5px solid var(--accent-2);font-size:13.5px;text-align:left;direction:ltr;font-family:inherit}
+.cell-edit{cursor:pointer;border-bottom:1px dashed #cbd5e1}
+.cell-edit:hover{color:var(--accent-2);border-bottom-color:var(--accent-2)}
+.auto-note{font-size:11.5px;color:#94a3b8}
+@media(max-width:560px){.price-bar .field{min-width:0;flex:1 1 44%}}
+
+/* ---------- سجل الأسعار ---------- */
+.hist-list{display:flex;flex-direction:column;gap:8px}
+.hist-row{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:#fff}
+.hist-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hist-key{font-weight:700;font-size:13px;flex:1;min-width:130px;overflow-wrap:anywhere}
+.hist-time{font-size:11.5px;color:var(--muted);direction:ltr}
+.hist-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:7px;font-size:12.5px;color:var(--muted)}
+.hist-change{font-variant-numeric:tabular-nums;direction:ltr;color:var(--text)}
+.hist-change .new{font-weight:800;color:var(--navy)}
+.hist-change .arr{color:var(--muted)}
+.hist-user{color:var(--muted)}
+
+.card-actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){
+  .price-head{flex-wrap:wrap;gap:8px}
+  .price-head h2{flex:1 0 100%}
+  .price-head .spacer{display:none}
+  .price-head .card-actions{width:100%}
+  .price-head .card-actions .btn{flex:1 1 0;padding:8px 6px;font-size:12px}
+}
+
+/* ---------- الخريطة ---------- */
+.map-box{height:430px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#e8eef5;position:relative;z-index:0}
+.map-box .leaflet-container{font-family:inherit}
+@media(max-width:600px){.map-box{height:330px}}
+.map-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
+.map-legend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+@media(max-width:899px){
+  .tabbar button.tab-extra{display:none}
+  .tabbar button{font-size:9.5px;padding:6px 1px}
+  .tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+/* ---------- اللوحات والأكواد: اتجاه ثابت LTR عشان الرقم مايتقلبش ---------- */
+.plate{ direction:ltr; unicode-bidi:isolate; display:inline-block; text-align:left; white-space:nowrap; font-variant-numeric:tabular-nums; }
+td.plate,th.plate{ text-align:right; }
+</style>
+</head>
+<body>
+
+<!-- ============ شاشة الدخول ============ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg viewBox="0 0 512 512" fill="none"><path d="M96 300h32v-96h176l56 64h56a24 24 0 0 1 24 24v40h-32" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><circle cx="160" cy="352" r="30" fill="#fff"/><circle cx="360" cy="352" r="30" fill="#fff"/><path d="M96 204h176" stroke="#38bdf8" stroke-width="20" stroke-linecap="round"/></svg>
+    </div>
+    <h1>إدارة النقل</h1>
+    <div class="sub">تسجيل الدخول للمتابعة</div>
+    <form id="loginForm" autocomplete="on">
+      <div class="field">
+        <label for="loginUser">الإيميل أو اسم المستخدم</label>
+        <input id="loginUser" name="username" type="text" autocapitalize="none" autocomplete="username" placeholder="الإيميل أو اسم المستخدم" required>
+      </div>
+      <div class="field">
+        <label for="loginPass">كلمة المرور</label>
+        <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      </div>
+      <div id="loginError" class="danger-note hidden"></div>
+      <button id="loginBtn" class="btn btn-primary btn-block" type="submit" style="margin-top:8px">دخول</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ التطبيق ============ -->
+<div id="appShell" class="hidden">
+  <div id="offlineBar" class="offline-bar hidden">مفيش اتصال بالإنترنت — البيانات المعروضة آخر نسخة محفوظة</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 512 512" fill="none"><path d="M96 300h32v-96h176l56 64h56a24 24 0 0 1 24 24v40h-32" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <label class="remember-row" for="loginRemember">
+        <input id="loginRemember" type="checkbox" checked>
+        <span>حفظ تسجيل الدخول على هذا الجهاز</span>
+      </label><circle cx="160" cy="352" r="30" fill="#fff"/><circle cx="360" cy="352" r="30" fill="#fff"/><path d="M96 204h176" stroke="#38bdf8" stroke-width="20" stroke-linecap="round"/></svg>
+      <span>إدارة النقل</span>
+    </div>
+    <div class="spacer"></div>
+    <select id="monthSelect" class="month-select" aria-label="الشهر"></select>
+    <button class="icon-btn" id="refreshBtn" title="تحديث" aria-label="تحديث">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <div class="user-chip" id="userChip">
+      <span class="avatar" id="userAvatar">م</span>
+      <span id="userName">—</span>
+    </div>
+    <button class="icon-btn" id="logoutBtn" title="خروج" aria-label="خروج">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </header>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-route="dashboard" class="active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>الداشبورد</span>
+    </button>
+    <button data-route="trips">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v10H3z"/><path d="M14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      <span>التحميل</span>
+    </button>
+    <button data-route="fleet">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="14" height="8" rx="2"/><path d="M16 11h4l2 3v2h-6z"/><circle cx="6" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/></svg>
+      <span>الأسطول</span>
+    </button>
+    <button data-route="policies" class="tab-extra">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+      <span>البوالص</span>
+    </button>
+    <button data-route="map">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6z"/><path d="M9 3v15M15 6v15"/></svg>
+      <span>الخريطة</span>
+    </button>
+    <button data-route="ops">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>التشغيل</span>
+    </button>
+    <button data-route="prices" class="tab-extra">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7.2-7.2A2 2 0 0 1 2.8 12V4.8A2 2 0 0 1 4.8 2.8H12a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+      <span>الأسعار</span>
+    </button>
+    <button data-route="reports" class="tab-extra">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+      <span>التقارير</span>
+    </button>
+    <button data-route="settings" class="tab-extra">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 2.6 14H2.5a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 2.6h.1A2 2 0 1 1 13 2.6V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
+      <span>الإعدادات</span>
+    </button>
+    <button data-more="1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <span>المزيد</span>
+    </button>
+  </nav>
+
+  <div class="layout">
+    <aside class="sidenav" id="sidenav" aria-label="القائمة الرئيسية"></aside>
+  <main>
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">الداشبورد</h1>
+        <div class="sub" id="pageSub"></div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+    <!-- الداشبورد -->
+    <section id="screen-dashboard" class="screen active">
+      <div id="dashKpis" class="kpi-grid"></div>
+      <div class="card">
+        <div class="card-head"><h2>إيراد الإدارات</h2><div class="spacer"></div><span class="card-sub" id="dashMonthLabel"></span></div>
+        <div class="chart-box"><canvas id="sectorChart"></canvas></div>
+        <div id="sectorChartFallback" class="hidden"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>حركة اليوم</h2><div class="spacer"></div><span class="card-sub">عدد النقلات وتكلفتها يوم بيوم</span></div>
+        <div class="chart-box" style="height:200px"><canvas id="dayChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>آخر النقلات</h2><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-goto="trips">كل النقلات</button></div>
+        <div id="dashRecent"></div>
+      </div>
+    </section>
+
+    <!-- خطة التحميل -->
+    <section id="screen-trips" class="screen">
+      <div class="card">
+        <div class="card-head">
+          <h2>خطة التحميل اليومي</h2>
+          <div class="spacer"></div>
+          <button class="btn btn-primary btn-sm" id="addTripBtn">+ نقلة جديدة</button>
+        </div>
+        <div class="filters" id="tripFilters"></div>
+        <div id="tripsSummary" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))"></div>
+        <div id="tripsTable"></div>
+      </div>
+    </section>
+
+    <!-- الأسطول -->
+    <section id="screen-fleet" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>المفروض فين — الموقع المتوقع</h2><div class="spacer"></div><span class="card-sub">آخر نقلة مسجلة لكل عربية</span></div>
+        <div id="fleetExpectedKpis" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
+        <div id="fleetExpectedBox"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>ربط الرأس بالمقطورة والسواق</h2><div class="spacer"></div>
+          <button class="btn btn-ghost btn-sm" id="linkLogAllBtn">سجل التغييرات</button></div>
+        <div class="card-sub" style="margin-bottom:10px">الرأس هو أساس كل حساب. المقطورة والسواق ربط بيتغيّر وميفرقش في أي رقم مالي.</div>
+        <div id="linksBox"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>حالة الأسطول</h2><div class="spacer"></div><span class="card-sub" id="fleetSub"></span></div>
+        <div id="fleetSummary" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))"></div>
+        <div id="fleetList"></div>
+      </div>
+    </section>
+
+    <!-- البوالص -->
+    <section id="screen-policies" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>البوالص</h2><div class="spacer"></div><span class="card-sub">بوليصة واحدة = عدة دلفريات</span></div>
+        <div id="policiesSummary" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
+        <div class="field" style="margin-top:6px"><input id="policySearch" type="search" placeholder="ابحث برقم البوليصة..."></div>
+        <div id="policiesList"></div>
+      </div>
+    </section>
+
+
+
+    <!-- الخريطة -->
+    <section id="screen-map" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>خريطة خطوط السير</h2><div class="spacer"></div><span class="card-sub" id="mapSub"></span></div>
+        <div class="card-sub" style="margin:-4px 0 10px">مسارات النقلات من بيانات الشيت — مفيش تتبع مباشر.</div>
+        <div class="price-bar" id="mapFilters"></div>
+        <div id="mapKpis" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))"></div>
+        <div id="mapBox" class="map-box"></div>
+        <div class="map-legend">
+          <span><i style="background:#15803d"></i>تم التنفيذ</span>
+          <span><i style="background:#b45309"></i>لسه</span>
+          <span><i style="background:#64748b"></i>غير محدد</span>
+        </div>
+        <div id="mapUnmatched"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>نقلات الخريطة</h2><div class="spacer"></div><span class="card-sub">اضغط «على الخريطة» يقرّب على النقلة</span></div>
+        <div id="mapTrips"></div>
+      </div>
+    </section>
+
+    <!-- التشغيل -->
+    <section id="screen-ops" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>التشغيل والترتيب</h2><div class="spacer"></div><span class="card-sub">اضغط على أي عمود للترتيب</span></div>
+        <div class="filters" id="opsTabs"></div>
+        <div id="opsKpis" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
+        <div id="opsBody"></div>
+      </div>
+    </section>
+
+    <!-- الأسعار -->
+    <section id="screen-prices" class="screen">
+      <div class="card">
+        <div class="card-head price-head">
+          <h2>الأسعار والبدلات</h2>
+          <div class="spacer"></div>
+          <div class="card-actions">
+            <button class="btn btn-ghost btn-sm" id="priceHistoryBtn">سجل التعديلات</button>
+            <button class="btn btn-ghost btn-sm" id="priceBulkBtn">زيادة جماعية</button>
+            <button class="btn btn-primary btn-sm" id="priceAddBtn">+ سعر جديد</button>
+          </div>
+        </div>
+        <div class="filters" id="priceTabs"></div>
+        <div id="priceKpis" class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
+        <div id="priceFilters"></div>
+        <div id="priceTable"></div>
+        <div id="pricePager"></div>
+      </div>
+    </section>
+
+    <!-- التقارير -->
+    <section id="screen-reports" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>التقارير الشهرية</h2><div class="spacer"></div><span class="card-sub" id="reportMonthLabel"></span></div>
+        <div class="filters" id="reportTabs"></div>
+        <div id="reportBody"></div>
+      </div>
+    </section>
+
+    <!-- الإعدادات -->
+    <section id="screen-settings" class="screen">
+      <div class="card">
+        <div class="card-head"><h2>إعدادات الشهر</h2><div class="spacer"></div><span class="card-sub">سعر الكيلومتر والبدلات الافتراضية</span></div>
+        <div id="monthSetBox"></div>
+      </div>
+      <div class="card" id="settingsCard">
+        <div class="card-head"><h2>إعدادات التشغيل</h2></div>
+        <form id="settingsForm">
+          <div class="form-grid">
+            <div class="field">
+              <label>نسبة بدل التباع من بدل السائق</label>
+              <input id="setTabban" type="number" step="0.01" min="0" max="1" inputmode="decimal">
+              <div class="hint">0.35 = ٣٥٪. بتتطبق على كل نقلة جديدة.</div>
+            </div>
+            <div class="field">
+              <label>الشهر الافتراضي</label>
+              <select id="setDefaultMonth"></select>
+            </div>
+            <div class="field">
+              <label>اسم الشركة</label>
+              <input id="setCompany" type="text">
+            </div>
+            <div class="field">
+              <label>رمز العملة</label>
+              <input id="setCurrency" type="text">
+            </div>
+            <div class="field">
+              <label>السماح بحفظ نقلة بدون سعر مطابق</label>
+              <select id="setAllowNoPrice"><option value="true">مسموح (مع تحذير)</option><option value="false">ممنوع</option></select>
+            </div>
+            <div class="field">
+              <label>نسخ معادلات Trip Kms للصف الجديد</label>
+              <select id="setCopyFormulas"><option value="true">مفعّل</option><option value="false">مقفول</option></select>
+            </div>
+            <div class="field">
+              <label>منع تكرار رقم البوليصة في نفس الشهر</label>
+              <select id="setUniquePolicy"><option value="true">مفعّل — البوليصة فريدة</option><option value="false">مقفول — بوليصة بأكتر من دلفري</option></select>
+              <div class="hint">رقم الدلفري فريد دائمًا. القيمة 0 مستثناة من الاتنين.</div>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit" id="saveSettingsBtn">حفظ الإعدادات</button>
+        </form>
+      </div>
+
+      <div class="card" id="adminCard">
+        <div class="card-head"><h2>المستخدمون</h2><div class="spacer"></div><button class="btn btn-ghost btn-sm" id="addUserBtn">+ مستخدم</button></div>
+        <div id="usersList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>أدوات الصيانة</h2></div>
+        <div class="card-sub" style="margin-bottom:10px">ترحيل حالة الصفوف القديمة: يملأ عمود «الحالة» للصفوف الفاضية فقط (البوليصة موجودة → «تم التنفيذ»، غير كده → «لسه»). مايلمسش أي صف فيه حالة مسجلة.</div>
+        <button class="btn btn-ghost btn-sm" id="backfillBtn" disabled title="قيد الإصلاح">ترحيل حالة الصفوف القديمة — قيد الإصلاح</button>
+        <div class="card-sub" style="margin-top:14px">تغيير كلمة المرور</div>
+        <button class="btn btn-ghost btn-sm" id="changePassBtn">تغيير كلمة المرور</button>
+        <div class="card-sub" style="margin-top:14px;font-size:11.5px" id="appVersion"></div>
+      </div>
+    </section>
+  </main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =====================================================================
+   إدارة النقل — واجهة الاستخدام
+   ملاحظة مهمة للنشر: لو هترفع الملفات على استضافة ثابتة (GitHub Pages /
+   Netlify) عشان تعمل APK، حط رابط الـWeb App بتاع Apps Script تحت في API_URL.
+   لو الملف شغّال جوه Apps Script نفسه، سيبه فاضي.
+   ===================================================================== */
+const APP = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbxBxR5A19zSbXY1tYRUrlS_r9wzmV8xvIyTLdZPcn_reZ7TC_IcKbjZPr0BeGE4x0vc/exec',
+  VERSION: '1.4.2',
+  TOKEN_KEY: 'tr26.token',
+  MONTH_KEY: 'tr26.month',
+  CURRENCY: 'ج.م'
+};
+
+const state = {
+  token: localStorage.getItem(APP.TOKEN_KEY) || sessionStorage.getItem(APP.TOKEN_KEY) || '',
+  user: null,
+  settings: null,
+  reference: null,
+  months: [],
+  month: localStorage.getItem(APP.MONTH_KEY) || '',
+  trips: [],
+  filter: 'all',
+  reportTab: 'sectors',
+  policies: [],
+  fleet: [],
+  dash: null,
+  reports: null,
+  charts: {},
+  loading: {},
+  pendingTrip: null
+};
+
+/* ------------------------------ أدوات ------------------------------ */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function esc(v) {
+  return String(v === null || v === undefined ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function num(v) {
+  const n = Number(v || 0);
+  return isFinite(n) ? n : 0;
+}
+function fmt(n, dec) {
+  const d = dec === undefined ? 0 : dec;
+  return num(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function money(n) {
+  return fmt(n, 0) + ' ' + (state.settings && state.settings.currency ? state.settings.currency : APP.CURRENCY);
+}
+function todayISO() {
+  const d = new Date();
+  const p = (x) => (x < 10 ? '0' + x : x);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function isoToSheet(iso) {
+  if (!iso) return '';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : iso;
+}
+function sheetToIso(s) {
+  const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '';
+}
+function debounce(fn, ms) {
+  let t;
+  return function () {
+    const args = arguments, ctx = this;
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(ctx, args), ms || 300);
+  };
+}
+function statusBadge(status) {
+  if (status === 'done') return '<span class="badge b-ok">تم التنفيذ</span>';
+  if (status === 'todo') return '<span class="badge b-warn">لسه</span>';
+  return '<span class="badge b-mute">غير محدد</span>';
+}
+function toast(message, kind) {
+  const wrap = $('#toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.innerHTML = '<span class="ico">' + (kind === 'err' ? '⚠️' : kind === 'ok' ? '✅' : kind === 'warn' ? '🔔' : 'ℹ️') +
+    '</span><span>' + esc(message) + '</span>';
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; el.style.transition = 'all .25s'; }, kind === 'err' ? 6000 : 3600);
+  setTimeout(() => el.remove(), kind === 'err' ? 6400 : 4000);
+}
+function loadingHtml(text) {
+  return '<div class="loading"><span class="spinner"></span>' + esc(text || 'جاري التحميل...') + '</div>';
+}
+function emptyHtml(text, sub) {
+  return '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 13h6M9 17h3"/><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><div>' +
+    esc(text || 'مفيش بيانات') + '</div>' + (sub ? '<div class="card-sub" style="margin-top:4px">' + esc(sub) + '</div>' : '') + '</div>';
+}
+
+/* ------------------------------ المودالات ------------------------------ */
+let modalStack = [];
+function openModal(opts) {
+  const root = $('#modalRoot');
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.innerHTML =
+    '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><h3>' + esc(opts.title || '') + '</h3>' +
+        (opts.closable === false ? '' : '<button class="btn btn-ghost btn-icon btn-sm" data-close="1" aria-label="إغلاق">✕</button>') +
+      '</div>' +
+      '<div class="modal-body">' + (opts.body || '') + '</div>' +
+      (opts.footer ? '<div class="modal-foot">' + opts.footer + '</div>' : '') +
+    '</div>';
+  root.appendChild(backdrop);
+  modalStack.push(backdrop);
+  document.body.classList.add('no-scroll');
+  if (opts.closable !== false) {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop || e.target.closest('[data-close]')) closeModal();
+    });
+  }
+  if (typeof opts.onMount === 'function') opts.onMount(backdrop);
+  return backdrop;
+}
+function closeModal(force) {
+  const top = modalStack.pop();
+  if (top) top.remove();
+  if (!modalStack.length && !force) document.body.classList.remove('no-scroll');
+}
+function closeAllModals() {
+  modalStack.forEach((m) => m.remove());
+  modalStack = [];
+  document.body.classList.remove('no-scroll');
+}
+function confirmDialog(opts) {
+  return new Promise((resolve) => {
+    const box = openModal({
+      title: opts.title || 'تأكيد',
+      body: '<div style="font-size:14px;line-height:1.8">' + (opts.html || esc(opts.message || '')) + '</div>' +
+            (opts.note ? '<div class="warn-note">' + esc(opts.note) + '</div>' : ''),
+      footer: '<button class="btn btn-ghost" data-act="cancel">' + esc(opts.cancelText || 'إلغاء') + '</button>' +
+              '<button class="btn ' + (opts.danger ? 'btn-bad' : 'btn-primary') + '" data-act="ok">' + esc(opts.confirmText || 'تأكيد') + '</button>'
+    });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      closeModal();
+      resolve(b.dataset.act === 'ok');
+    });
+  });
+}
+
+/* ------------------------------ طبقة الاتصال ------------------------------ */
+/* القراءة بتمر على كاش المتصفح: لو الشبكة فشلت، الشاشة تعرض آخر نسخة محفوظة
+   بدل ما تبقى فاضية. الكتابة (حفظ/تعديل) مش بتتكاش. */
+const CACHEABLE = {
+  bootstrapLite: 1, reference: 1, dashboard: 1, fleet: 1, trips: 1, reports: 1,
+  policies: 1, prices: 1, mapData: 1, fleetExpected: 1, utilization: 1,
+  crewRanking: 1, monthSettings: 1, fleetLinks: 1
+};
+const API_TIMEOUT_MS = 45000;
+const API_ATTEMPTS = 3;
+
+function callApi(action, payload, opts) {
+  const o = opts || {};
+  const body = Object.assign({}, payload || {});
+  if (state.token) body.token = state.token;
+
+  /* جوه Apps Script: نفس الأصل، بنستخدم google.script.run */
+  if (typeof google !== 'undefined' && google.script && google.script.run && !APP.API_URL) {
+    return new Promise((resolve, reject) => {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.ok === false) reject(new Error(res.error || 'حدث خطأ'));
+          else resolve(res || {});
+        })
+        .withFailureHandler((err) => reject(new Error((err && err.message) || 'فشل الاتصال بالخادم')))
+        .api(action, body);
+    });
+  }
+
+  if (!APP.API_URL) {
+    return Promise.reject(new Error('رابط الخادم غير مضبوط.'));
+  }
+
+  const month = body.month || '';
+  const total = o.attempts || API_ATTEMPTS;
+  const timeout = o.timeout || API_TIMEOUT_MS;
+  let attempt = 0;
+
+  const attemptOnce = () => {
+    attempt++;
+    if (typeof o.onAttempt === 'function') {
+      try { o.onAttempt(attempt, total); } catch (e) { /* عرض فقط */ }
+    }
+    return jsonpCall(action, body, timeout).catch((err) => {
+      const reason = (err && err.message) || 'فشل الاتصال';
+      console.warn('[api] ' + action + ' — محاولة ' + attempt + ' من ' + total + ' فشلت: ' + reason);
+      if (attempt >= total) {
+        const e2 = new Error(reason);
+        e2.action = action;
+        e2.attempts = attempt;
+        throw e2;
+      }
+      return new Promise((r) => setTimeout(r, 700 * attempt)).then(attemptOnce);
+    });
+  };
+
+  return attemptOnce()
+    .then((res) => {
+      if (CACHEABLE[action]) saveCache(action, month, res);
+      return res;
+    })
+    .catch((e2) => {
+      console.error('[api] ' + action + ' فشل نهائي بعد ' + total + ' محاولات: ' + ((e2 && e2.message) || e2));
+      const cached = CACHEABLE[action] ? readCache(action, month) : null;
+      if (cached) {
+        console.warn('[api] ' + action + ' — عرض نسخة محفوظة من ' + new Date(cached.__cachedAt).toLocaleString('ar-EG'));
+        return cached;
+      }
+      throw new Error('تعذّر الاتصال بالخادم (' + action + ' — ' + ((e2 && e2.message) || 'سبب غير معروف') + ')');
+    });
+}
+
+function jsonpCall(action, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const cb = 'tr26cb_' + Math.random().toString(36).slice(2);
+    const base = APP.API_URL;
+    const url = base + (base.indexOf('?') >= 0 ? '&' : '?') +
+      'action=' + encodeURIComponent(action) +
+      '&payload=' + encodeURIComponent(JSON.stringify(payload || {})) +
+      '&callback=' + cb;
+    const script = document.createElement('script');
+    let settled = false;
+    const cleanup = () => {
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('انتهت مهلة الاتصال بالخادم (' + Math.round((timeoutMs || API_TIMEOUT_MS) / 1000) + ' ثانية).'));
+    }, timeoutMs || API_TIMEOUT_MS);
+    window[cb] = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (res && res.ok === false) reject(new Error(res.error || 'حدث خطأ'));
+      else resolve(res || {});
+    };
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('فشل الاتصال بالخادم.'));
+    };
+    script.src = url;
+    document.head.appendChild(script);
+  });
+}
+
+/* ------------------------------ الدخول ------------------------------ */
+function showLogin() {
+  $('#appShell').classList.add('hidden');
+  $('#loginScreen').classList.remove('hidden');
+  setTimeout(() => $('#loginUser').focus(), 100);
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const btn = $('#loginBtn');
+  const errBox = $('#loginError');
+  errBox.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'جاري الدخول...';
+  try {
+    const rememberEl = $('#loginRemember');
+    const remember = rememberEl ? !!rememberEl.checked : true;
+    const res = await callApi('login', {
+      username: $('#loginUser').value.trim(),
+      password: $('#loginPass').value,
+      remember: remember
+    }, {
+      onAttempt: (n, total) => { btn.textContent = n === 1 ? 'جاري الدخول...' : ('بيحاول… ' + n + ' من ' + total); }
+    });
+    state.token = res.token;
+    try {
+      localStorage.removeItem(APP.TOKEN_KEY);
+      sessionStorage.removeItem(APP.TOKEN_KEY);
+      (remember ? localStorage : sessionStorage).setItem(APP.TOKEN_KEY, res.token);
+    } catch (e) { /* التخزين ممكن يكون مقفول */ }
+    state.user = res.user;
+    if (res.user && res.user.mustChangePassword) {
+      await forcePasswordChange();
+    }
+    await boot();
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'دخول';
+  }
+}
+
+function forcePasswordChange() {
+  return new Promise((resolve) => {
+    const box = openModal({
+      title: 'تغيير كلمة المرور',
+      closable: false,
+      body:
+        '<div class="warn-note">لأول دخول لازم تغيّر كلمة المرور الافتراضية قبل ما تكمل.</div>' +
+        '<div class="field" style="margin-top:12px"><label>كلمة المرور الحالية</label><input id="cpOld" type="password" autocomplete="current-password"></div>' +
+        '<div class="field"><label>كلمة المرور الجديدة</label><input id="cpNew" type="password" autocomplete="new-password"><div class="hint">٨ حروف أو أرقام على الأقل</div></div>' +
+        '<div class="field"><label>تأكيد كلمة المرور الجديدة</label><input id="cpNew2" type="password" autocomplete="new-password"></div>' +
+        '<div id="cpErr" class="danger-note hidden"></div>',
+      footer: '<button class="btn btn-primary btn-block" id="cpSave">حفظ ومتابعة</button>'
+    });
+    $('#cpSave', box).addEventListener('click', async () => {
+      const oldP = $('#cpOld', box).value;
+      const newP = $('#cpNew', box).value;
+      const newP2 = $('#cpNew2', box).value;
+      const err = $('#cpErr', box);
+      err.classList.add('hidden');
+      if (newP.length < 8) { err.textContent = 'كلمة المرور الجديدة لازم تكون ٨ حروف على الأقل.'; err.classList.remove('hidden'); return; }
+      if (newP !== newP2) { err.textContent = 'كلمتا المرور غير متطابقتين.'; err.classList.remove('hidden'); return; }
+      const btn = $('#cpSave', box);
+      btn.disabled = true;
+      btn.textContent = 'جاري الحفظ...';
+      try {
+        await callApi('changePassword', { currentPassword: oldP, newPassword: newP });
+        if (state.user) state.user.mustChangePassword = false;
+        closeModal();
+        toast('تم تغيير كلمة المرور', 'ok');
+        resolve();
+      } catch (e2) {
+        err.textContent = e2.message;
+        err.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'حفظ ومتابعة';
+      }
+    });
+  });
+}
+
+function logout() {
+  try { localStorage.removeItem(APP.TOKEN_KEY); } catch (e) { /* تجاهل */ }
+  try { sessionStorage.removeItem(APP.TOKEN_KEY); } catch (e) { /* تجاهل */ }
+  state.token = '';
+  state.user = null;
+  state.reference = null;
+  closeAllModals();
+  showLogin();
+  if (location.hash !== '#/login') {
+    try { history.replaceState(null, '', '#/login'); } catch (e) { location.hash = '#/login'; }
+  }
+}
+
+/* ------------------------------ التهيئة ------------------------------ */
+
+/* تسخين الخادم: أول نداء بعد أي نشر جديد بيعمل «تشغيل بارد» بياخد وقت.
+   بنبعته بمجرد ما الصفحة تفتح (وإحنا لسه في شاشة الدخول) عشان الحاوية تبقى جاهزة
+   قبل ما المستخدم يكتب بياناته. النتيجة مش مهمة، المهم إن الخادم صحى. */
+function warmUp() {
+  try {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withFailureHandler(() => {}).withSuccessHandler(() => {}).api('ping', {});
+      return;
+    }
+    if (APP.API_URL) {
+      fetch(APP.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'ping' }),
+        redirect: 'follow'
+      }).catch(() => {});
+    }
+  } catch (e) { /* التسخين تحسين أداء فقط */ }
+}
+
+async function boot() {
+  try {
+    /* التهيئة الخفيفة والمرجع والداشبورد بالتوازي بدل ما يبقوا ورا بعض */
+    const guessMonth = state.month || localStorage.getItem(APP.MONTH_KEY) || '';
+    const dashP = guessMonth ? callApi('dashboard', { month: guessMonth }).catch(() => null) : null;
+    const [res, ref] = await Promise.all([
+      callApi('bootstrapLite'),
+      callApi('reference').catch(() => null)
+    ]);
+    state.user = res.user;
+    state.settings = res.settings;
+    state.months = res.months || [];
+    state.reference = (ref && ref.routes) ? ref : (state.reference || {});
+    if (!state.month || state.months.indexOf(state.month) === -1) state.month = res.month || state.months[0] || '';
+    if (dashP) {
+      const d = await dashP;
+      if (d && d.month === state.month) state.dash = d;
+    }
+    renderShell();
+    buildSidenav();
+    $('#loginScreen').classList.add('hidden');
+    $('#appShell').classList.remove('hidden');
+    if (!location.hash) await navigate('dashboard', true);
+    else await onRoute(parseRoute());
+  } catch (err) {
+    if (/انتهت الجلسة|تسجيل الدخول/.test(err.message)) {
+      try { localStorage.removeItem(APP.TOKEN_KEY); } catch (e) { /* تجاهل */ }
+      try { sessionStorage.removeItem(APP.TOKEN_KEY); } catch (e) { /* تجاهل */ }
+      state.token = '';
+      showLogin();
+      const eb = $('#loginError');
+      if (eb) { eb.textContent = 'انتهت الجلسة. سجّل الدخول تاني.'; eb.classList.remove('hidden'); }
+      return;
+    }
+    toast(err.message, 'err');
+    showLogin();
+  }
+}
+
+function renderShell() {
+  $('#userName').textContent = (state.user && (state.user.name || state.user.username)) || '—';
+  $('#userAvatar').textContent = ((state.user && (state.user.name || state.user.username)) || 'م').trim().charAt(0);
+  const sel = $('#monthSelect');
+  sel.innerHTML = state.months.map((m) => '<option value="' + esc(m) + '"' + (m === state.month ? ' selected' : '') + '>' + esc(m) + '</option>').join('');
+  const isAdmin = state.user && state.user.role === 'Admin';
+  $('#settingsCard').classList.toggle('hidden', !isAdmin);
+  $('#adminCard').classList.toggle('hidden', !isAdmin);
+  $('#appVersion').textContent = 'الإصدار ' + APP.VERSION + ' — ' + ((state.user && state.user.role) || '');
+  const canEdit = state.user && (state.user.role === 'Admin' || state.user.role === 'Editor');
+  $('#addTripBtn').classList.toggle('hidden', !canEdit);
+}
+
+function openMoreMenu() {
+  const items = [
+    { route: 'prices', label: 'الأسعار' },
+    { route: 'policies', label: 'البوالص' },
+    { route: 'reports', label: 'التقارير الشهرية' },
+    { route: 'settings', label: 'الإعدادات' }
+  ];
+  openModal({
+    title: 'المزيد',
+    body: '<div class="more-list">' + items.map((i) =>
+      '<button class="btn btn-ghost btn-block" data-goto="' + i.route + '" style="justify-content:flex-start;margin-bottom:8px">' + esc(i.label) + '</button>'
+    ).join('') + '</div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إغلاق</button>',
+    onMount: (root) => {
+      $$('[data-goto]', root).forEach((b) => b.addEventListener('click', () => {
+        closeModal();
+        navigate(b.dataset.goto);
+      }));
+    }
+  });
+}
+
+/* ------------------------------ المسارات (Hash Routing) ------------------------------ */
+const ROUTES = {
+  dashboard: { title: 'الداشبورد', sub: 'ملخص الشهر: النقلات، الإيراد، البدلات وحالة التنفيذ' },
+  trips: { title: 'خطة التحميل اليومي', sub: 'إدخال النقلات، الدلفري، البوليصة، وحالة كل نقلة' },
+  fleet: { title: 'حالة الأسطول', sub: 'السيارة، المقطورة، السائق، وآخر خط سير' },
+  policies: { title: 'البوالص', sub: 'كل بوليصة مع دلفرياتها وتكلفتها الإجمالية' },
+  map: { title: 'خريطة خطوط السير', sub: 'كل نقلة كخط على الخريطة: من فين لفين، الكيلومترات، والحالة' },
+  ops: { title: 'التشغيل والترتيب', sub: 'تشغيل العربيات وترتيب السواقين والتباعين' },
+  prices: { title: 'الأسعار', sub: 'أسعار النقل والبدلات — تعديل جماعي وسجل تعديلات' },
+  reports: { title: 'التقارير الشهرية', sub: 'تكلفة الإدارات وبدلات السائقين والتباعين' },
+  settings: { title: 'الإعدادات', sub: 'نسب التشغيل، المستخدمون، وأدوات الصيانة' }
+};
+
+function parseRoute() {
+  const raw = String(location.hash || '').replace(/^#\/?/, '').split('?')[0].trim();
+  if (raw === 'login') return 'login';
+  return ROUTES[raw] ? raw : 'dashboard';
+}
+
+function buildSidenav() {
+  const nav = $('#sidenav');
+  if (!nav) return;
+  const items = $$('#tabbar button').filter((b) => !b.dataset.more).map((b) => ({
+    route: b.dataset.route,
+    label: b.querySelector('span').textContent,
+    svg: b.querySelector('svg').outerHTML
+  }));
+  const brandSvg = $('.topbar .brand svg');
+  nav.innerHTML =
+    '<div class="brand-mini">' + (brandSvg ? brandSvg.outerHTML : '') + '<span>إدارة النقل</span></div>' +
+    '<div class="nav-title">القوائم</div>' +
+    items.map((i) => '<button class="nav-item" data-route="' + i.route + '">' + i.svg + '<span>' + i.label + '</span></button>').join('') +
+    '<div class="nav-foot">الإصدار ' + APP.VERSION + '<br>مربوط بشيت إدارة النقل</div>';
+}
+
+async function navigate(name, replace) {
+  const target = '#/' + name;
+  if (location.hash === target) { await onRoute(name); return; }
+  if (replace && history.replaceState) {
+    history.replaceState(null, '', target);
+    await onRoute(name);
+    return;
+  }
+  location.hash = target;
+}
+
+async function onRoute(name) {
+  if (name === 'login') {
+    if (state.token) { await navigate('dashboard', true); return; }
+    showLogin();
+    return;
+  }
+  if (!state.token) { showLogin(); return; }
+  await showScreen(name);
+}
+
+async function showScreen(name) {
+  $$('.screen').forEach((s) => s.classList.remove('active'));
+  const target = $('#screen-' + name);
+  if (target) target.classList.add('active');
+  $$('.sidenav [data-route], .tabbar [data-route]').forEach((b) => b.classList.toggle('active', b.dataset.route === name));
+  const meta = ROUTES[name] || { title: '', sub: '' };
+  if ($('#pageTitle')) $('#pageTitle').textContent = meta.title;
+  if ($('#pageSub')) $('#pageSub').textContent = meta.sub;
+  document.title = meta.title ? meta.title + ' — إدارة النقل' : 'إدارة النقل';
+  window.scrollTo(0, 0);
+  try {
+    if (name === 'dashboard') await loadDashboard();
+    else if (name === 'trips') await loadTrips();
+    else if (name === 'fleet') { await loadFleet(); await loadFleetExpected(); await loadLinks(); }
+    else if (name === 'map') await loadMap();
+    else if (name === 'ops') await loadOps();
+    else if (name === 'policies') await loadPolicies();
+    else if (name === 'prices') await loadPrices();
+    else if (name === 'reports') await loadReports();
+    else if (name === 'settings') { await loadSettings(); await loadMonthSettings(); }
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+}
+
+function currentScreen() {
+  const active = $('.screen.active');
+  return active ? active.id.replace('screen-', '') : parseRoute();
+}
+
+function switchScreen(name) {
+  return navigate(name);
+}
+
+async function changeMonth(month) {
+  state.month = month;
+  localStorage.setItem(APP.MONTH_KEY, month);
+  state.trips = [];
+  state.dash = null;
+  state.reports = null;
+  state.policies = [];
+  state.fleet = [];
+  await showScreen(parseRoute());
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  warmUp();
+  $('#loginForm').addEventListener('submit', doLogin);
+  $('#logoutBtn').addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: 'تسجيل الخروج', message: 'تحب تخرج من التطبيق؟', confirmText: 'خروج' });
+    if (ok) logout();
+  });
+  $('#monthSelect').addEventListener('change', (e) => changeMonth(e.target.value));
+  $('#refreshBtn').addEventListener('click', () => switchScreen(currentScreen()));
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) { openMoreMenu(); return; }
+    const b = e.target.closest('#tabbar [data-route], #sidenav [data-route]');
+    if (b) { navigate(b.dataset.route); return; }
+    const g = e.target.closest('[data-goto]');
+    if (g) navigate(g.dataset.goto);
+  });
+  window.addEventListener('hashchange', () => { onRoute(parseRoute()); });
+  window.addEventListener('online', () => $('#offlineBar').classList.add('hidden'));
+  window.addEventListener('offline', () => $('#offlineBar').classList.remove('hidden'));
+  if (!navigator.onLine) $('#offlineBar').classList.remove('hidden');
+
+  if (state.token) {
+    boot();
+  } else {
+    showLogin();
+  }
+  registerServiceWorker();
+});
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {
+      /* الـSW مش متاح (مثلاً جوه Apps Script) — التطبيق بيكمل عادي */
+    });
+  });
+}
+</script>
+<script>
+/* ------------------------------ الداشبورد ------------------------------ */
+const CHART_COLORS = ['#0ea5e9', '#0f2c4d', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f', '#a16207'];
+
+async function loadDashboard(force) {
+  if (state.dash && !force && state.dash.month === state.month) {
+    renderDashboard();
+    return;
+  }
+  $('#dashKpis').innerHTML = '<div class="kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;height:22px;margin-top:8px"></div></div>'.repeat(3);
+  $('#dashRecent').innerHTML = loadingHtml();
+  if (!state.month) state.month = (state.months && state.months[0]) || '12.2026';
+  /* السكيلتون مش يقعد أكتر من ٣ ثواني: بعده رسالة + زرار تحديث، والرد لما يوصل بيترسم عادي */
+  const slowTimer = setTimeout(showDashSlow, 3000);
+  try {
+    const res = await callApi('dashboard', { month: state.month });
+    clearTimeout(slowTimer);
+    hideDashSlow();
+    state.dash = res;
+    renderDashboard();
+  } catch (err) {
+    clearTimeout(slowTimer);
+    hideDashSlow();
+    const msg = (err && err.message) || String(err) || 'خطأ غير معروف';
+    $('#dashKpis').innerHTML = '<div class="kpi k-bad" style="grid-column:1/-1"><div class="label">تعذّر تحميل بيانات الشهر</div><div class="value" style="font-size:14px">' + esc(msg) + '</div><div class="foot">جرّب إعادة التحميل، ولو الخطأ فضل ابعت النص ده للمسؤول</div></div>';
+    $('#dashRecent').innerHTML = '<div class="warn-note">' + esc(msg) + '</div>';
+    if (typeof showToast === 'function') showToast(msg, 'err');
+  }
+}
+
+function showDashSlow() {
+  if ($('#dashSlow')) return;
+  const box = $('#dashKpis');
+  if (!box) return;
+  const note = document.createElement('div');
+  note.id = 'dashSlow';
+  note.className = 'warn-note';
+  note.style.marginTop = '10px';
+  note.innerHTML = 'التحميل بياخد وقت أطول من المعتاد (أول فتح بعد أي تحديث بيكون أبطأ). الأرقام هتظهر لوحدها أول ما توصل — أو <button class="btn btn-ghost" id="dashSlowBtn">دوس تحديث</button>';
+  box.insertAdjacentElement('afterend', note);
+  const b = $('#dashSlowBtn');
+  if (b) b.addEventListener('click', () => { hideDashSlow(); loadDashboard(true); });
+}
+
+function hideDashSlow() {
+  const n = $('#dashSlow');
+  if (n) n.remove();
+}
+
+async function refreshFleetCard() {
+  try {
+    const f = await callApi('fleet', { month: state.month });
+    const s = (f && f.summary) || {};
+    if (state.dash && state.dash.cards) {
+      state.dash.cards.availableVehicles = s.available;
+      state.dash.cards.fleetCount = s.total;
+    }
+    const cards = $$('#dashKpis .kpi');
+    const last = cards[cards.length - 1];
+    if (last) {
+      const v = last.querySelector('.value');
+      const ft = last.querySelector('.foot');
+      if (v) v.textContent = fmt(s.available);
+      if (ft) ft.textContent = 'من ' + fmt(s.total) + ' سيارة';
+    }
+  } catch (e) { /* الأسطول بيتحسب لوحده؛ فشله مش يوقف الداشبورد */ }
+}
+
+function renderDashboard() {
+  const d = state.dash;
+  if (!d) return;
+  const c = d.cards || {};
+  $('#dashMonthLabel').textContent = 'شهر ' + d.month;
+  $('#reportMonthLabel').textContent = 'شهر ' + d.month;
+
+  const cards = [
+    { label: 'إجمالي النقلات', value: fmt(c.trips), foot: 'نقلة مسجلة', cls: 'k-navy' },
+    { label: 'إجمالي سعر النقل', value: fmt(c.totalCost), foot: 'إيراد الشركة، من غير البدلات', cls: 'k-navy' },
+    { label: 'بدلات السائقين', value: fmt(c.driversAllow), foot: 'مستحقات السواق', cls: '' },
+    { label: 'بدلات التباعين', value: fmt(c.tabbanAllow), foot: 'مستحقات التباع', cls: '' },
+    { label: 'تكلفة الكيلومترات', value: c.kmCost == null ? '—' : fmt(c.kmCost), foot: c.kmPrice ? ('سعر الكيلومتر ' + fmt(c.kmPrice)) : 'سعر الكيلومتر مش متسجل', cls: '' },
+    { label: 'ربح / خسارة', value: c.profit == null ? '—' : fmt(c.profit), foot: c.profit == null ? 'محتاج سعر كيلومتر الشهر' : (c.profit >= 0 ? 'كسبانة' : 'خسرانة'), cls: c.profit == null ? '' : (c.profit >= 0 ? 'k-ok' : 'k-bad') },
+    { label: 'تم التنفيذ', value: fmt(c.done), foot: 'عمود الحالة، أو البوليصة لو فاضي', cls: 'k-ok' },
+    { label: 'لسه', value: fmt(c.todo), foot: 'من غير بوليصة تنفيذ', cls: 'k-warn' },
+    { label: 'لسه بدون دلفري', value: fmt(c.noDelivery), foot: 'محتاجة رقم دلفري', cls: 'k-bad' },
+    { label: 'سيارات متاحة', value: c.availableVehicles == null ? '—' : fmt(c.availableVehicles), foot: c.availableVehicles == null ? 'بيتحسب من شاشة الأسطول' : ('من ' + fmt(c.fleetCount) + ' سيارة'), cls: 'k-navy' }
+  ];
+  $('#dashKpis').innerHTML = cards.map((k) =>
+    '<div class="kpi ' + k.cls + '"><div class="label">' + esc(k.label) + '</div><div class="value">' + k.value + '</div><div class="foot">' + esc(k.foot) + '</div></div>'
+  ).join('');
+  if (c.availableVehicles == null) refreshFleetCard();
+
+  renderSectorChart(d.bySector || []);
+  renderDayChart(d.byDay || []);
+  renderRecent(d.recent || []);
+}
+
+function renderSectorChart(rows) {
+  const canvas = $('#sectorChart');
+  const fallback = $('#sectorChartFallback');
+  if (typeof Chart === 'undefined') {
+    canvas.parentElement.classList.add('hidden');
+    fallback.classList.remove('hidden');
+    fallback.innerHTML = '<div class="table-wrap"><table class="data"><thead><tr><th>الإدارة</th><th>نقلات</th><th>سعر النقل</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr><td>' + esc(r.sector) + '</td><td class="num">' + fmt(r.trips) + '</td><td class="num">' + fmt(r.total) + '</td></tr>').join('') +
+      '</tbody></table></div>';
+    return;
+  }
+  canvas.parentElement.classList.remove('hidden');
+  fallback.classList.add('hidden');
+  if (state.charts.sector) state.charts.sector.destroy();
+  if (!rows.length) { canvas.parentElement.innerHTML = emptyHtml('مفيش بيانات إدارات في الشهر ده'); return; }
+  state.charts.sector = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: rows.map((r) => r.sector),
+      datasets: [{
+        label: 'التكلفة',
+        data: rows.map((r) => r.total),
+        backgroundColor: rows.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]),
+        borderRadius: 8,
+        maxBarThickness: 44
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          rtl: true,
+          callbacks: { label: (ctx) => fmt(ctx.parsed.y) + ' ' + ((state.settings && state.settings.currency) || APP.CURRENCY) }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (v) => fmt(v) }, grid: { color: '#eef2f7' } },
+        x: { reverse: true, grid: { display: false }, ticks: { font: { family: 'Cairo', size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderDayChart(rows) {
+  const canvas = $('#dayChart');
+  if (typeof Chart === 'undefined' || !canvas) return;
+  if (state.charts.day) { state.charts.day.destroy(); state.charts.day = null; }
+  if (!rows.length) {
+    canvas.parentElement.innerHTML = emptyHtml('مفيش تواريخ مسجلة في الشهر ده بعد');
+    return;
+  }
+  state.charts.day = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: rows.map((r) => r.date.slice(8) + '/' + r.date.slice(5, 7)),
+      datasets: [{
+        label: 'تكلفة اليوم',
+        data: rows.map((r) => r.total),
+        borderColor: '#0ea5e9',
+        backgroundColor: 'rgba(14,165,233,.14)',
+        fill: true,
+        tension: .35,
+        pointRadius: 2.5,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (v) => fmt(v) }, grid: { color: '#eef2f7' } },
+        x: { reverse: true, grid: { display: false }, ticks: { font: { family: 'Cairo', size: 10 }, maxTicksLimit: 12 } }
+      }
+    }
+  });
+}
+
+function renderRecent(rows) {
+  if (!rows.length) {
+    $('#dashRecent').innerHTML = emptyHtml('مفيش نقلات مسجلة في الشهر ده', 'ابدأ بإضافة نقلة من شاشة خطة التحميل');
+    return;
+  }
+  $('#dashRecent').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>التاريخ</th><th>السيارة</th><th>السائق</th><th>خط السير</th><th class="hide-sm">الإدارة</th><th>الحالة</th><th>التكلفة</th>' +
+    '</tr></thead><tbody>' +
+    rows.map((r) =>
+      '<tr>' +
+      '<td class="num">' + esc(r.date) + '</td>' +
+      '<td class="plate">' + esc(r.vehicle) + '</td>' +
+      '<td>' + esc(r.driver || '—') + '</td>' +
+      '<td class="ellipsis">' + esc(r.route || '—') + '</td>' +
+      '<td class="hide-sm">' + esc(r.sector || '—') + '</td>' +
+      '<td>' + statusBadge(r.status) + '</td>' +
+      '<td class="num">' + fmt(r.total) + '</td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table></div>';
+}
+</script>
+<script>
+/* ------------------------------ خطة التحميل ------------------------------ */
+const TRIP_FILTERS = [
+  { id: 'all', label: 'الكل' },
+  { id: 'done', label: 'تم التنفيذ' },
+  { id: 'todo', label: 'لسه' },
+  { id: 'nod', label: 'لسه بدون دلفري' },
+  { id: 'policy', label: 'عليها بوليصة' },
+  { id: 'nopolicy', label: 'بدون بوليصة' },
+  { id: 'unpriced', label: 'بدون سعر' }
+];
+
+function canEdit() {
+  return state.user && (state.user.role === 'Admin' || state.user.role === 'Editor');
+}
+
+async function loadTrips(force) {
+  if (state.trips.length && !force) {
+    renderTrips();
+    return;
+  }
+  $('#tripsTable').innerHTML = loadingHtml('جاري تحميل نقلات الشهر...');
+  const res = await callApi('trips', { month: state.month });
+  state.trips = res.rows || [];
+  state.tripTotals = res.totals || {};
+  renderTrips();
+}
+
+function filteredTrips() {
+  const f = state.filter;
+  return state.trips.filter((t) => {
+    if (f === 'done') return t.status === 'done';
+    if (f === 'todo') return t.status === 'todo';
+    if (f === 'nod') return t.status === 'todo' && (!t.delivery || String(t.delivery).trim() === '0');
+    if (f === 'policy') return !!(t.policy && String(t.policy).trim() !== '0');
+    if (f === 'nopolicy') return !(t.policy && String(t.policy).trim() !== '0');
+    if (f === 'unpriced') return !t.price;
+    return true;
+  });
+}
+
+function renderTripFilters() {
+  const counts = {
+    all: state.trips.length,
+    done: state.trips.filter((t) => t.status === 'done').length,
+    todo: state.trips.filter((t) => t.status === 'todo').length,
+    nod: state.trips.filter((t) => t.status === 'todo' && (!t.delivery || String(t.delivery).trim() === '0')).length,
+    policy: state.trips.filter((t) => t.policy && String(t.policy).trim() !== '0').length,
+    nopolicy: state.trips.filter((t) => !(t.policy && String(t.policy).trim() !== '0')).length,
+    unpriced: state.trips.filter((t) => !t.price).length
+  };
+  $('#tripFilters').innerHTML = TRIP_FILTERS.map((f) =>
+    '<button class="chip' + (state.filter === f.id ? ' active' : '') + '" data-filter="' + f.id + '">' +
+    esc(f.label) + ' <span class="c">(' + fmt(counts[f.id] || 0) + ')</span></button>'
+  ).join('');
+}
+
+function renderTrips() {
+  renderTripFilters();
+  const t = state.tripTotals || {};
+  $('#tripsSummary').innerHTML = [
+    { label: 'نقلات', value: fmt(t.trips) },
+    { label: 'التكلفة', value: fmt(t.total) },
+    { label: 'تم التنفيذ', value: fmt(t.done) },
+    { label: 'لسه', value: fmt(t.todo) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:18px">' + k.value + '</div></div>').join('');
+
+  const rows = filteredTrips();
+  if (!rows.length) {
+    $('#tripsTable').innerHTML = emptyHtml('مفيش نقلات في الفلتر ده', 'جرّب فلتر تاني أو أضف نقلة جديدة');
+    return;
+  }
+  const editable = canEdit();
+  const mobile = window.innerWidth < 760;
+
+  if (mobile) {
+    $('#tripsTable').innerHTML = '<div class="list-mobile">' + rows.map((r) =>
+      '<div class="row-card">' +
+        '<div class="top"><span>' + esc(r.date) + ' — <span class="plate">' + esc(r.vehicle) + '</span></span>' + statusBadge(r.status) + '</div>' +
+        '<div class="meta"><span>' + esc(r.route || '—') + '</span><span>·</span><span>' + esc(r.sector || '—') + '</span></div>' +
+        '<div class="meta"><span>دلفري: ' + esc(r.delivery || '0') + '</span><span>بوليصة: ' + esc(r.policy || '—') + '</span></div>' +
+        '<div class="bottom"><span style="font-weight:800">' + fmt(r.total) + ' ' + esc((state.settings && state.settings.currency) || '') + '</span>' +
+          '<span style="display:flex;gap:6px">' +
+            (editable ? '<button class="btn btn-ghost btn-sm" data-edit="' + r.row + '">تعديل</button>' : '') +
+            (editable ? '<button class="btn btn-ghost btn-sm" data-policy="' + r.row + '">بوليصة</button>' : '') +
+          '</span></div>' +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+
+  $('#tripsTable').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>#</th><th>التاريخ</th><th>السيارة</th><th>السائق</th><th>خط السير</th><th>الإدارة</th>' +
+    '<th>دلفري</th><th>البوليصة</th><th>الحالة</th><th class="hide-md">سعر</th><th class="hide-md">بدل سائق</th><th class="hide-md">بدل تباع</th><th>الإجمالي (السعر)</th><th class="hide-md">مركز التكلفة</th><th></th>' +
+    '</tr></thead><tbody>' +
+    rows.map((r) =>
+      '<tr>' +
+      '<td class="num" style="color:#94a3b8">' + r.row + '</td>' +
+      '<td class="num">' + esc(r.date) + '</td>' +
+      '<td class="plate">' + esc(r.vehicle) + '</td>' +
+      '<td>' + esc(r.driver || '—') + '</td>' +
+      '<td class="ellipsis" title="' + esc(r.route) + '">' + esc(r.route || '—') + '</td>' +
+      '<td>' + esc(r.sector || '—') + '</td>' +
+      '<td class="num">' + esc(r.delivery || '0') + '</td>' +
+      '<td class="num">' + (r.policy ? esc(r.policy) : '<span class="badge b-mute">—</span>') + '</td>' +
+      '<td>' + statusBadge(r.status) + '</td>' +
+      '<td class="num hide-md">' + fmt(r.price) + '</td>' +
+      '<td class="num hide-md">' + fmt(r.driverAllowance) + '</td>' +
+      '<td class="num hide-md">' + fmt(r.tabbanAllowance) + '</td>' +
+      '<td class="num" style="font-weight:800">' + fmt(r.total) + '</td>' +
+      '<td class="ellipsis hide-md" style="font-size:12px;color:#64748b">' + esc((r.costCenter || '').split('—')[0] || '—') + '</td>' +
+      '<td>' + (editable
+        ? '<span style="display:flex;gap:4px">' +
+          '<button class="btn btn-ghost btn-sm" data-edit="' + r.row + '">تعديل</button>' +
+          '<button class="btn btn-ghost btn-sm" data-policy="' + r.row + '">بوليصة</button>' +
+          '</span>'
+        : '') + '</td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody><tfoot><tr><td colspan="9">إجمالي المعروض (' + fmt(rows.length) + ' نقلة)</td>' +
+    '<td class="num hide-md">' + fmt(rows.reduce((a, r) => a + num(r.price), 0)) + '</td>' +
+    '<td class="num hide-md">' + fmt(rows.reduce((a, r) => a + num(r.driverAllowance), 0)) + '</td>' +
+    '<td class="num hide-md">' + fmt(rows.reduce((a, r) => a + num(r.tabbanAllowance), 0)) + '</td>' +
+    '<td class="num">' + fmt(rows.reduce((a, r) => a + num(r.total), 0)) + '</td>' +
+    '<td colspan="2"></td></tr></tfoot></table></div>';
+}
+
+/* ------------------------------ فورم النقلة ------------------------------ */
+let formPricing = null;
+
+function driverOptions() {
+  const list = (state.reference && state.reference.drivers) || [];
+  return list.map((d) => '<option value="' + esc(d.name) + '"></option>').join('');
+}
+function vehicleOptions() {
+  const list = (state.reference && state.reference.vehicles) || [];
+  return list.map((v) => '<option value="' + esc(v.number) + '">' + esc(v.plate) + '</option>').join('');
+}
+function sectorOptions(selected) {
+  const list = (state.reference && state.reference.sectors) || [];
+  return list.map((s) => '<option value="' + esc(s) + '"' + (s === selected ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+}
+
+function openTripForm(trip) {
+  const isEdit = !!trip;
+  const t = trip || {
+    date: isoToSheet(todayISO()), vehicle: '', driver: '', route: '', sector: '',
+    delivery: '', policy: '', tabban: '', document: '', overnight: '', tripType: '', status: 'لسه', type: ''
+  };
+  formPricing = isEdit
+    ? { matchedRoute: t.matchedRoute || '', price: t.price, driverAllowance: t.driverAllowance, tabbanAllowance: t.tabbanAllowance, total: t.total, costCenter: t.costCenter, confidence: t.pricingConfidence || 'stored', needsConfirm: false }
+    : null;
+
+  const box = openModal({
+    title: isEdit ? 'تعديل نقلة — صف ' + t.row : 'نقلة جديدة',
+    body:
+      '<div class="form-grid">' +
+        '<div class="field"><label>التاريخ *</label><input id="fDate" type="date" value="' + esc(sheetToIso(t.date)) + '"></div>' +
+        '<div class="field"><label>السيارة *</label><input id="fVehicle" type="text" list="vehList" value="' + esc(t.vehicle) + '" placeholder="7256/8582"><datalist id="vehList">' + vehicleOptions() + '</datalist><div class="hint">رقم الرأس/المقطورة زي ما هو في الشيت</div></div>' +
+        '<div class="field full"><label>خط السير (من الي) *</label><input id="fRoute" type="text" value="' + esc(t.route) + '" placeholder="مثال: سيكلام - القباري" autocomplete="off"></div>' +
+        '<div class="field"><label>الإدارة (القطاع) *</label><input id="fSector" type="text" list="secList" value="' + esc(t.sector) + '"><datalist id="secList">' + sectorOptions(t.sector) + '</datalist></div>' +
+        '<div class="field"><label>السائق</label><input id="fDriver" type="text" list="drvList" value="' + esc(t.driver) + '"><datalist id="drvList">' + driverOptions() + '</datalist></div>' +
+        '<div class="field"><label>رقم الدلفري</label><input id="fDelivery" type="text" inputmode="numeric" value="' + esc(t.delivery) + '" placeholder="0"><div class="hint">يتسجل أول مرة ومش بيتغير بعد كده</div></div>' +
+        '<div class="field"><label>رقم البوليصة</label><input id="fPolicy" type="text" inputmode="numeric" value="' + esc(t.policy) + '" placeholder="اختياري"><div class="hint">البوليصة الواحدة ممكن تضم أكتر من دلفري</div></div>' +
+        '<div class="field"><label>التباع</label><input id="fTabban" type="text" list="drvList2" value="' + esc(t.tabban) + '"><datalist id="drvList2">' + driverOptions() + '</datalist></div>' +
+        '<div class="field"><label>المستند</label><input id="fDocument" type="text" value="' + esc(t.document) + '"></div>' +
+        '<div class="field"><label>المبيت</label><input id="fOvernight" type="text" value="' + esc(t.overnight) + '"></div>' +
+        '<div class="field"><label>نوع النقلة</label><input id="fTripType" type="text" value="' + esc(t.tripType) + '"></div>' +
+        '<div class="field full"><label>حالة النقلة</label>' +
+          '<div style="display:flex;gap:8px">' +
+            '<label class="chip' + (t.status === 'لسه' || t.status === 'todo' ? ' active' : '') + '" style="flex:1;text-align:center;cursor:pointer"><input type="radio" name="fStatus" value="لسه" style="display:none"' + (t.status === 'لسه' || t.status === 'todo' ? ' checked' : '') + '> لسه</label>' +
+            '<label class="chip' + (t.status === 'تم التنفيذ' || t.status === 'done' ? ' active' : '') + '" style="flex:1;text-align:center;cursor:pointer"><input type="radio" name="fStatus" value="تم التنفيذ" style="display:none"' + (t.status === 'تم التنفيذ' || t.status === 'done' ? ' checked' : '') + '> تم التنفيذ</label>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="pricingBox"></div>' +
+      '<div id="formWarn"></div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="saveTripBtn">حفظ النقلة</button>',
+    onMount: (root) => {
+      const routeInput = $('#fRoute', root);
+      const debounced = debounce(() => previewPricing(root, routeInput.value, $('#fSector', root).value), 450);
+      routeInput.addEventListener('input', debounced);
+      $('#fSector', root).addEventListener('change', () => previewPricing(root, routeInput.value, $('#fSector', root).value));
+      $$('input[name="fStatus"]', root).forEach((r) => r.addEventListener('change', () => {
+        $$('input[name="fStatus"]', root).forEach((x) => x.closest('.chip').classList.toggle('active', x.checked));
+      }));
+      $('#saveTripBtn', root).addEventListener('click', () => saveTripFromForm(root, isEdit ? t.row : 0));
+      renderPricingBox(root);
+      if (!isEdit && routeInput.value) previewPricing(root, routeInput.value, $('#fSector', root).value);
+    }
+  });
+  return box;
+}
+
+async function previewPricing(root, route, sector) {
+  if (!route || route.trim().length < 3) return;
+  const box = $('#pricingBox', root);
+  box.innerHTML = '<div class="price-box"><div class="card-sub">جاري مطابقة المسار مع تاب البدل...</div></div>';
+  try {
+    const res = await callApi('matchRoute', { route: route, sector: sector });
+    formPricing = res.pricing;
+    formPricing.suggestions = res.suggestions || [];
+    renderPricingBox(root);
+  } catch (err) {
+    box.innerHTML = '<div class="danger-note">' + esc(err.message) + '</div>';
+  }
+}
+
+function renderPricingBox(root) {
+  const box = $('#pricingBox', root || document);
+  if (!box) return;
+  const p = formPricing;
+  if (!p) {
+    box.innerHTML = '<div class="price-box"><div class="card-sub">اكتب خط السير والنظام هيجيب السعر وبدل السائق وبدل التباع ومركز التكلفة تلقائيًا من تاب البدل و Cost Center.</div></div>';
+    return;
+  }
+  const ratio = (state.settings && state.settings.tabbanRatio) || 0.35;
+  const conf = p.confidence;
+  let note = '';
+  if (conf === 'exact' || conf === 'alias' || conf === 'stored') note = '<span class="badge b-ok">مطابقة مؤكدة</span>';
+  else if (conf === 'manual') note = '<span class="badge b-ok">مسار مختار يدويًا</span>';
+  else if (conf === 'fuzzy') note = '<span class="badge b-info">مطابقة تقريبية — راجعها</span>';
+  else if (conf === 'weak') note = '<span class="badge b-warn">مطابقة غير مؤكدة</span>';
+  else note = '<span class="badge b-bad">مفيش مطابقة</span>';
+
+  box.innerHTML =
+    '<div class="price-box">' +
+      '<div class="price-row"><span>المسار المطابق في البدل</span><span style="font-weight:700">' + esc(p.matchedRoute || '—') + '</span></div>' +
+      '<div class="price-row"><span>سعر النقلة</span><span class="num">' + fmt(p.price) + '</span></div>' +
+      '<div class="price-row"><span>بدل السائق</span><span class="num">' + fmt(p.driverAllowance) + '</span></div>' +
+      '<div class="price-row"><span>بدل التباع (' + fmt(ratio * 100) + '%)</span><span class="num">' + fmt(p.tabbanAllowance) + '</span></div>' +
+      '<div class="price-row"><span>مركز التكلفة</span><span style="font-weight:700;font-size:12.5px">' + esc(p.costCenter || '—') + '</span></div>' +
+      '<div class="price-row total"><span>إجمالي تكلفة النقلة</span><span class="num">' + fmt(p.total) + '</span></div>' +
+      '<div class="match-note">' + note + srcBadge(p) + '<button class="btn btn-ghost btn-sm" id="pickRouteBtn" style="margin-inline-start:auto">تغيير المسار</button></div>' +
+    '</div>';
+  const btn = $('#pickRouteBtn', box);
+  if (btn) btn.addEventListener('click', () => openRoutePicker(root));
+  const warn = $('#formWarn', root || document);
+  if (warn && p.needsConfirm) {
+    warn.innerHTML = '<div class="warn-note">مفيش سعر مؤكد لخط السير ده. اختار المسار الصح من «تغيير المسار» عشان التكلفة تتحسب صح، وهيتحفظ الربط للمرات الجاية.</div>';
+  } else if (warn) {
+    warn.innerHTML = '';
+  }
+}
+
+function srcBadge(p) {
+  if (!p) return '';
+  if (p.priceSource === 'ht') return '<span class="badge b-info" title="السعر من تقارير HT Shipments لأن الخط مش متسعّر في البدل">سعر HT</span>';
+  if (p.priceSource === 'badl') return '<span class="badge b-ok" title="السعر من تاب البدل">البدل</span>';
+  if (p.priceSource === 'manual') return '<span class="badge b-ok">مسار مختار</span>';
+  return '';
+}
+
+function openRoutePicker(root) {
+  const routes = (state.reference && state.reference.routes) || [];
+  const box = openModal({
+    title: 'اختيار المسار من تاب البدل',
+    body:
+      '<div class="field"><input id="routeSearch" type="search" placeholder="ابحث باسم المسار أو جزء منه..." autocomplete="off"></div>' +
+      '<div id="routeList" style="max-height:50vh;overflow:auto"></div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button>',
+    onMount: (m) => {
+      const list = $('#routeList', m);
+      const draw = (q) => {
+        const norm = (s) => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+        const term = norm(q || '').trim();
+        const items = routes.filter((r) => !term || norm(r.route).indexOf(term) >= 0).slice(0, 80);
+        list.innerHTML = items.map((r) =>
+          '<div class="kv" style="cursor:pointer;padding:9px 6px" data-route="' + esc(r.route) + '">' +
+            '<span class="k" style="color:#0f172a;font-size:13px">' + esc(r.route) + '</span>' +
+            '<span class="v num" style="font-size:12.5px">' + fmt(r.price) + ' / ' + fmt(r.driverAllowance) + '</span>' +
+          '</div>'
+        ).join('') || '<div class="empty">مفيش مسار مطابق</div>';
+      };
+      draw('');
+      $('#routeSearch', m).addEventListener('input', (e) => draw(e.target.value));
+      list.addEventListener('click', async (e) => {
+        const row = e.target.closest('[data-route]');
+        if (!row) return;
+        const routeName = row.dataset.route;
+        const found = routes.find((r) => r.route === routeName);
+        const ratio = (state.settings && state.settings.tabbanRatio) || 0.35;
+        const price = num(found && found.price);
+        const drv = num(found && found.driverAllowance);
+        const tab = Math.round(drv * ratio * 100) / 100;
+        formPricing = {
+          matchedRoute: routeName,
+          price: price,
+          driverAllowance: drv,
+          tabbanAllowance: tab,
+          costCenter: '',
+          confidence: 'manual',
+          needsConfirm: false
+        };
+        try {
+          const res = await callApi('matchRoute', { route: routeName, sector: $('#fSector', root) ? $('#fSector', root).value : '' });
+          if (res.pricing && res.pricing.costCenter) formPricing.costCenter = res.pricing.costCenter;
+        } catch (e2) { /* اختياري */ }
+        formPricing.routeKey = routeName;
+        renderPricingBox(root);
+        closeModal();
+        toast('تم اختيار المسار: ' + routeName, 'ok');
+      });
+    }
+  });
+  return box;
+}
+
+async function saveTripFromForm(root, row) {
+  const statusEl = $$('input[name="fStatus"]', root).find((r) => r.checked);
+  const trip = {
+    row: row || 0,
+    date: isoToSheet($('#fDate', root).value),
+    vehicle: $('#fVehicle', root).value.trim(),
+    driver: $('#fDriver', root).value.trim(),
+    route: $('#fRoute', root).value.trim(),
+    sector: $('#fSector', root).value.trim(),
+    delivery: $('#fDelivery', root).value.trim(),
+    policy: $('#fPolicy', root).value.trim(),
+    tabban: $('#fTabban', root).value.trim(),
+    document: $('#fDocument', root).value.trim(),
+    overnight: $('#fOvernight', root).value.trim(),
+    tripType: $('#fTripType', root).value.trim(),
+    status: statusEl ? statusEl.value : 'لسه'
+  };
+  const missing = [];
+  if (!trip.date) missing.push('التاريخ');
+  if (!trip.vehicle) missing.push('السيارة');
+  if (!trip.route) missing.push('خط السير');
+  if (!trip.sector) missing.push('الإدارة');
+  if (missing.length) {
+    toast('ناقص: ' + missing.join('، '), 'err');
+    return;
+  }
+  if (formPricing && formPricing.routeKey) trip.routeKey = formPricing.routeKey;
+  trip.learnRoute = !!(formPricing && (formPricing.confidence === 'manual' || formPricing.confidence === 'weak'));
+
+  const total = formPricing ? formPricing.total : 0;
+  const ok = await confirmDialog({
+    title: row ? 'تأكيد تعديل النقلة' : 'تأكيد حفظ النقلة',
+    html:
+      '<div class="kv"><span class="k">التاريخ</span><span class="v">' + esc(trip.date) + '</span></div>' +
+      '<div class="kv"><span class="k">السيارة</span><span class="v">' + esc(trip.vehicle) + '</span></div>' +
+      '<div class="kv"><span class="k">خط السير</span><span class="v" style="font-size:12.5px">' + esc(trip.route) + '</span></div>' +
+      '<div class="kv"><span class="k">الإدارة</span><span class="v">' + esc(trip.sector) + '</span></div>' +
+      '<div class="kv"><span class="k">الحالة</span><span class="v">' + esc(trip.status) + '</span></div>' +
+      '<div class="kv"><span class="k">المسار في البدل</span><span class="v" style="font-size:12.5px">' + esc((formPricing && formPricing.matchedRoute) || '—') + '</span></div>' +
+      '<div class="kv"><span class="k">الإجمالي</span><span class="v">' + fmt(total) + '</span></div>',
+    note: (formPricing && formPricing.needsConfirm)
+      ? 'تحذير: السعر مش مؤكد (مفيش مسار مطابق بشكل واضح في تاب البدل). لو حفظت دلوقتي هيتسجل الإجمالي ' + fmt(total) + '. الأفضل تختار المسار من «تغيير المسار».'
+      : 'البيانات هتتكتب في تاب شهر ' + state.month + '. متأكد؟',
+    confirmText: row ? 'حفظ التعديل' : 'حفظ'
+  });
+  if (!ok) return;
+
+  const btn = $('#saveTripBtn', root);
+  btn.disabled = true;
+  btn.textContent = 'جاري الحفظ...';
+  try {
+    const res = await callApi('saveTrip', { month: state.month, trip: trip });
+    closeModal();
+    toast((res.isUpdate ? 'تم تعديل النقلة' : 'تم حفظ النقلة') + ' — صف ' + res.row, 'ok');
+    (res.warnings || []).forEach((w) => toast(w, 'warn'));
+    await loadTrips(true);
+    state.dash = null;
+    state.policies = [];
+  } catch (err) {
+    toast(err.message, 'err');
+    btn.disabled = false;
+    btn.textContent = 'حفظ النقلة';
+  }
+}
+
+/* ------------------------------ إجراءات سريعة ------------------------------ */
+async function quickPolicy(row) {
+  const trip = state.trips.find((t) => t.row === row);
+  if (!trip) return;
+  const box = openModal({
+    title: 'إدخال رقم البوليصة — صف ' + row,
+    body:
+      '<div class="card-sub" style="margin-bottom:10px">' + esc(trip.route) + ' · ' + esc(trip.date) + ' · دلفري ' + esc(trip.delivery || '0') + '</div>' +
+      '<div class="field"><label>رقم البوليصة</label><input id="qpPolicy" type="text" inputmode="numeric" value="' + esc(trip.policy) + '"></div>' +
+      '<div class="card-sub">البوليصة الواحدة ممكن تضم أكتر من دلفري — كرر نفس الرقم على كل الصفوف اللي جواها.</div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="qpSave">حفظ</button>',
+    onMount: (root) => {
+      $('#qpSave', root).addEventListener('click', async () => {
+        const val = $('#qpPolicy', root).value.trim();
+        const ok = await confirmDialog({
+          title: 'تأكيد البوليصة',
+          message: 'هيتم كتابة رقم البوليصة «' + (val || 'فاضي') + '» في الصف ' + row + ' من تاب ' + state.month + '.',
+          confirmText: 'كتابة'
+        });
+        if (!ok) return;
+        try {
+          await callApi('setPolicy', { month: state.month, row: row, policy: val });
+          closeModal();
+          toast('تم تحديث البوليصة', 'ok');
+          await loadTrips(true);
+          state.policies = [];
+          state.dash = null;
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }
+  });
+  return box;
+}
+
+async function quickStatus(row, status) {
+  const ok = await confirmDialog({
+    title: 'تغيير حالة النقلة',
+    message: 'هيتم تسجيل الحالة «' + status + '» للصف ' + row + ' في تاب ' + state.month + '.',
+    confirmText: 'تأكيد'
+  });
+  if (!ok) return;
+  try {
+    await callApi('setStatus', { month: state.month, row: row, status: status });
+    toast('تم تحديث الحالة', 'ok');
+    await loadTrips(true);
+    state.dash = null;
+  } catch (err) { toast(err.message, 'err'); }
+}
+
+document.addEventListener('click', (e) => {
+  const f = e.target.closest('[data-filter]');
+  if (f) { state.filter = f.dataset.filter; renderTrips(); return; }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const trip = state.trips.find((t) => t.row === Number(ed.dataset.edit));
+    if (trip) openTripForm(trip);
+    return;
+  }
+  const pol = e.target.closest('[data-policy]');
+  if (pol) { quickPolicy(Number(pol.dataset.policy)); return; }
+});
+$('#addTripBtn') && $('#addTripBtn').addEventListener('click', () => openTripForm(null));
+</script>
+<script>
+/* ------------------------------ الأسطول ------------------------------ */
+function fleetBadge(status) {
+  if (status === 'متاحة') return '<span class="badge b-ok">متاحة</span>';
+  if (status === 'في نقلة') return '<span class="badge b-info">في نقلة</span>';
+  if (status === 'صيانة') return '<span class="badge b-bad">صيانة</span>';
+  return '<span class="badge b-mute">' + esc(status) + '</span>';
+}
+
+async function loadFleet(force) {
+  if (state.fleet.length && !force) { renderFleet(); return; }
+  $('#fleetList').innerHTML = loadingHtml('جاري تحميل حالة الأسطول...');
+  const res = await callApi('fleet', { month: state.month });
+  state.fleet = res.vehicles || [];
+  state.fleetSummary = res.summary || {};
+  renderFleet();
+}
+
+function renderFleet() {
+  const s = state.fleetSummary || {};
+  $('#fleetSub').textContent = 'شهر ' + state.month + ' — آخر خط سير لكل سيارة';
+  $('#fleetSummary').innerHTML = [
+    { label: 'إجمالي السيارات', value: fmt(s.total) },
+    { label: 'متاحة', value: fmt(s.available) },
+    { label: 'في نقلة', value: fmt(s.onTrip) },
+    { label: 'صيانة', value: fmt(s.maintenance) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:18px">' + k.value + '</div></div>').join('');
+
+  if (!state.fleet.length) {
+    $('#fleetList').innerHTML = emptyHtml('مفيش سيارات', 'اتأكد من تاب «معدلات» في الشيت');
+    return;
+  }
+  const editable = canEdit();
+  if (window.innerWidth < 760) {
+    $('#fleetList').innerHTML = '<div class="list-mobile">' + state.fleet.map((v) =>
+      '<div class="row-card">' +
+        '<div class="top"><span>' + esc(v.number) + (v.plate ? ' · <span dir="ltr" style="unicode-bidi:isolate">' + esc(v.plate) + '</span>' : '') + '</span>' + fleetBadge(v.status) + '</div>' +
+        '<div class="meta"><span>إيه على إيه: ' + esc(v.onWhat || '—') + '</span></div>' +
+        '<div class="meta"><span>السائق: ' + esc(v.driver || '—') + '</span></div>' +
+        '<div class="meta"><span>آخر خط سير: ' + esc(v.currentRoute || '—') + '</span></div>' +
+        '<div class="meta"><span>النقلة القادمة: ' + esc(v.nextTrip || '—') + '</span></div>' +
+        '<div class="bottom"><span class="card-sub">' + esc(v.lastDate || '') + '</span>' +
+          (editable ? '<button class="btn btn-ghost btn-sm" data-vehicle="' + esc(v.number) + '">تعديل</button>' : '') +
+        '</div>' +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+  $('#fleetList').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>السيارة</th><th>اللوحة</th><th>إيه على إيه</th><th>السائق الحالي</th><th>آخر خط سير</th><th>النقلة القادمة</th><th>الحالة</th><th>آخر نقلة</th><th></th>' +
+    '</tr></thead><tbody>' +
+    state.fleet.map((v) =>
+      '<tr>' +
+      '<td style="font-weight:800">' + esc(v.number) + '</td>' +
+      '<td><span dir="ltr" style="unicode-bidi:isolate">' + esc(v.plate || '—') + '</span></td>' +
+      '<td class="num">' + esc(v.onWhat || '—') + '</td>' +
+      '<td>' + esc(v.driver || '—') + '</td>' +
+      '<td class="ellipsis">' + esc(v.currentRoute || '—') + '</td>' +
+      '<td>' + esc(v.nextTrip || '—') + '</td>' +
+      '<td>' + fleetBadge(v.status) + '</td>' +
+      '<td class="num">' + esc(v.lastDate || '—') + '</td>' +
+      '<td>' + (editable ? '<button class="btn btn-ghost btn-sm" data-vehicle="' + esc(v.number) + '">تعديل</button>' : '') + '</td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table></div>';
+}
+
+function openVehicleModal(number) {
+  const v = state.fleet.find((x) => x.number === number) || { number: number, plate: '', trailer: '', driver: '', status: 'متاحة', nextTrip: '', notes: '' };
+  openModal({
+    title: 'تعديل سيارة ' + (v.number || ''),
+    body:
+      '<div class="form-grid">' +
+        '<div class="field"><label>رقم السيارة *</label><input id="vNumber" type="text" value="' + esc(v.number) + '"></div>' +
+        '<div class="field"><label>اللوحة</label><input id="vPlate" type="text" value="' + esc(v.plate) + '"></div>' +
+        '<div class="field"><label>المقطورة الحالية</label><input id="vTrailer" type="text" inputmode="numeric" value="' + esc(v.trailer) + '"><div class="hint">رقم المقطورة المركّبة دلوقتي</div></div>' +
+        '<div class="field"><label>السائق الحالي</label><input id="vDriver" type="text" list="drvList3" value="' + esc(v.driver) + '"><datalist id="drvList3">' + driverOptions() + '</datalist></div>' +
+        '<div class="field"><label>الحالة</label><select id="vStatus">' +
+          ['متاحة', 'في نقلة', 'صيانة'].map((s) => '<option value="' + s + '"' + (v.status === s ? ' selected' : '') + '>' + s + '</option>').join('') +
+        '</select></div>' +
+        '<div class="field"><label>النقلة القادمة</label><input id="vNext" type="text" value="' + esc(v.nextTrip) + '"></div>' +
+        '<div class="field full"><label>ملاحظات</label><input id="vNotes" type="text" value="' + esc(v.notes) + '"></div>' +
+      '</div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="vSave">حفظ</button>',
+    onMount: (root) => {
+      $('#vSave', root).addEventListener('click', async () => {
+        const vehicle = {
+          number: $('#vNumber', root).value.trim(),
+          plate: $('#vPlate', root).value.trim(),
+          trailer: $('#vTrailer', root).value.trim(),
+          driver: $('#vDriver', root).value.trim(),
+          status: $('#vStatus', root).value,
+          nextTrip: $('#vNext', root).value.trim(),
+          notes: $('#vNotes', root).value.trim(),
+          month: state.month
+        };
+        const ok = await confirmDialog({
+          title: 'تأكيد تعديل السيارة',
+          message: 'هيتم حفظ بيانات السيارة ' + vehicle.number + ' (الحالة: ' + vehicle.status + ') في تاب «الأسطول».',
+          confirmText: 'حفظ'
+        });
+        if (!ok) return;
+        try {
+          await callApi('saveVehicle', { vehicle: vehicle, month: state.month });
+          closeModal();
+          toast('تم حفظ بيانات السيارة', 'ok');
+          await loadFleet(true);
+          state.dash = null;
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }
+  });
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-vehicle]');
+  if (b) openVehicleModal(b.dataset.vehicle);
+});
+
+/* ------------------------------ البوالص ------------------------------ */
+async function loadPolicies(force) {
+  if (state.policies.length && !force) { renderPolicies(); return; }
+  $('#policiesList').innerHTML = loadingHtml('جاري تجميع البوالص...');
+  const res = await callApi('policies', { month: state.month });
+  state.policies = res.policies || [];
+  state.policiesTotals = res.totals || {};
+  renderPolicies();
+}
+
+function renderPolicies() {
+  const t = state.policiesTotals || {};
+  $('#policiesSummary').innerHTML = [
+    { label: 'عدد البوالص', value: fmt(t.policies) },
+    { label: 'إجمالي الدلفريات', value: fmt(t.deliveries) },
+    { label: 'إجمالي التكلفة', value: fmt(t.total) },
+    { label: 'نقلات بدون بوليصة', value: fmt(t.withoutPolicy) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:18px">' + k.value + '</div></div>').join('');
+
+  const term = ($('#policySearch') && $('#policySearch').value || '').trim();
+  const list = state.policies.filter((p) => !term || String(p.policy).indexOf(term) >= 0);
+  if (!list.length) {
+    $('#policiesList').innerHTML = emptyHtml('مفيش بوالص مطابقة', 'البوليصة بتتسجل من شاشة خطة التحميل');
+    return;
+  }
+  if (window.innerWidth < 760) {
+    $('#policiesList').innerHTML = '<div class="list-mobile">' + list.map((p) =>
+      '<div class="row-card" data-policy-view="' + esc(p.policy) + '" style="cursor:pointer">' +
+        '<div class="top"><span>بوليصة ' + esc(p.policy) + '</span><span>' + fmt(p.total) + '</span></div>' +
+        '<div class="meta"><span>' + fmt(p.deliveries) + ' دلفري</span><span>·</span><span>' + fmt(p.done) + ' تم التنفيذ</span><span>·</span><span>' + fmt(p.todo) + ' لسه</span></div>' +
+        '<div class="meta"><span>' + esc(p.sectors.join(' / ') || '—') + '</span></div>' +
+        '<div class="meta"><span>' + esc(p.firstDate || '') + (p.lastDate && p.lastDate !== p.firstDate ? ' → ' + esc(p.lastDate) : '') + '</span></div>' +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+  $('#policiesList').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>البوليصة</th><th>عدد الدلفريات</th><th>تم التنفيذ</th><th>لسه</th><th>الإدارات</th><th>من</th><th>إلى</th><th>متوسط الدلفري</th><th>إجمالي التكلفة</th><th></th>' +
+    '</tr></thead><tbody>' +
+    list.map((p) =>
+      '<tr>' +
+      '<td style="font-weight:800">' + esc(p.policy) + '</td>' +
+      '<td class="num">' + fmt(p.deliveries) + '</td>' +
+      '<td class="num">' + fmt(p.done) + '</td>' +
+      '<td class="num">' + fmt(p.todo) + '</td>' +
+      '<td class="ellipsis" style="max-width:170px">' + esc(p.sectors.join(' / ') || '—') + '</td>' +
+      '<td class="num">' + esc(p.firstDate || '—') + '</td>' +
+      '<td class="num">' + esc(p.lastDate || '—') + '</td>' +
+      '<td class="num">' + fmt(p.avgPerDelivery) + '</td>' +
+      '<td class="num" style="font-weight:800">' + fmt(p.total) + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-policy-view="' + esc(p.policy) + '">تفاصيل</button></td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table></div>';
+}
+
+function openPolicyDetail(policy) {
+  const p = state.policies.find((x) => x.policy === policy);
+  if (!p) return;
+  openModal({
+    title: 'بوليصة ' + p.policy,
+    body:
+      '<div class="kpi-grid" style="grid-template-columns:1fr 1fr">' +
+        '<div class="kpi"><div class="label">عدد الدلفريات</div><div class="value" style="font-size:19px">' + fmt(p.deliveries) + '</div></div>' +
+        '<div class="kpi"><div class="label">إجمالي التكلفة</div><div class="value" style="font-size:19px">' + fmt(p.total) + '</div></div>' +
+      '</div>' +
+      '<div class="kv"><span class="k">تم التنفيذ</span><span class="v">' + fmt(p.done) + '</span></div>' +
+      '<div class="kv"><span class="k">لسه</span><span class="v">' + fmt(p.todo) + '</span></div>' +
+      '<div class="kv"><span class="k">الإدارات</span><span class="v">' + esc(p.sectors.join(' / ') || '—') + '</span></div>' +
+      '<div class="sec-title">الدلفريات داخل البوليصة</div>' +
+      '<div class="table-wrap"><table class="data" style="min-width:0"><thead><tr><th>التاريخ</th><th>دلفري</th><th>السيارة</th><th>خط السير</th><th>الحالة</th><th>التكلفة</th></tr></thead><tbody>' +
+      p.rows.map((r) =>
+        '<tr><td class="num">' + esc(r.date) + '</td><td class="num plate">' + esc(r.delivery || '0') + '</td><td class="plate">' + esc(r.vehicle) + '</td>' +
+        '<td class="ellipsis" style="max-width:150px">' + esc(r.route) + '</td><td>' + statusBadge(r.status) + '</td><td class="num">' + fmt(r.total) + '</td></tr>'
+      ).join('') +
+      '</tbody></table></div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إغلاق</button>'
+  });
+}
+
+document.addEventListener('click', (e) => {
+  const pv = e.target.closest('[data-policy-view]');
+  if (pv) openPolicyDetail(pv.dataset.policyView);
+});
+$('#policySearch') && $('#policySearch').addEventListener('input', debounce(renderPolicies, 250));
+</script>
+<script>
+/* ============================================================================
+   شاشة الأسعار — «أسعار النقل» و«البدلات»
+   مفتاح الإيراد: الخط + القطاع + المعدة + المبيت  |  مفتاح البدل: الخط فقط
+   التعديل للأدمن فقط — المحرر والمشاهد بيقرأوا بس.
+   ============================================================================ */
+state.priceTab = state.priceTab || 'revenue';
+state.priceQ = '';
+state.priceSector = '';
+state.priceType = '';
+state.pricePage = 1;
+state.pricePageSize = 25;
+state.prices = state.prices || null;
+state.priceSort = state.priceSort || { col: 'n', dir: 'desc' };
+
+async function loadPrices(force) {
+  if (state.prices && !force) { renderPrices(); return; }
+  const box = $('#priceTable');
+  if (box) box.innerHTML = loadingHtml('جاري تحميل الأسعار...');
+  try {
+    const res = await callApi('prices');
+    state.prices = {
+      revenue: res.revenue || [],
+      allowances: res.allowances || [],
+      canEdit: !!res.canEdit,
+      meta: res.meta || {}
+    };
+  } catch (err) {
+    state.prices = { revenue: [], allowances: [], canEdit: false, meta: {}, error: err.message };
+  }
+  state.pricePage = 1;
+  renderPrices();
+}
+
+function priceCanEdit() {
+  return !!(state.prices && state.prices.canEdit);
+}
+
+function priceList(kind) {
+  const p = state.prices || {};
+  return (kind === 'allowance' ? p.allowances : p.revenue) || [];
+}
+
+function priceItemByKey(kind, key) {
+  return priceList(kind).filter((x) => x.key === key)[0] || null;
+}
+
+function uniqueValues(list, field) {
+  const seen = {}, out = [];
+  list.forEach((it) => {
+    const v = String(it[field] || '').trim();
+    if (!v || seen[v]) return;
+    seen[v] = 1;
+    out.push(v);
+  });
+  return out.sort((a, b) => a.localeCompare(b, 'ar'));
+}
+
+function renderPrices() {
+  const p = state.prices || {};
+  const canEdit = !!p.canEdit;
+  if ($('#priceAddBtn')) {
+    $('#priceAddBtn').classList.toggle('hidden', !canEdit);
+    $('#priceAddBtn').textContent = state.priceTab === 'allowance' ? '+ بدل جديد' : '+ سعر جديد';
+  }
+  if ($('#priceBulkBtn')) $('#priceBulkBtn').classList.toggle('hidden', !canEdit);
+  if (p.error) {
+    $('#priceTabs').innerHTML = '';
+    $('#priceKpis').innerHTML = '';
+    $('#priceFilters').innerHTML = '';
+    $('#pricePager').innerHTML = '';
+    $('#priceTable').innerHTML = emptyHtml('قسم الأسعار مش متاح على الخادم الحالي', 'ارفع نسخة Code.gs الجديدة على Apps Script');
+    return;
+  }
+  renderPriceTabs();
+  renderPriceFilters();
+  renderPriceTable();
+}
+
+function renderPriceTabs() {
+  const p = state.prices || {};
+  const tabs = [
+    { id: 'revenue', label: 'أسعار النقل', n: (p.revenue || []).length },
+    { id: 'allowance', label: 'البدلات', n: (p.allowances || []).length }
+  ];
+  $('#priceTabs').innerHTML = tabs.map((t) =>
+    '<button class="chip' + (state.priceTab === t.id ? ' active' : '') + '" data-ptab="' + t.id + '">' +
+      esc(t.label) + ' <span class="c">' + fmt(t.n) + '</span></button>'
+  ).join('') + (priceCanEdit() ? '' :
+    '<span class="card-sub" style="align-self:center;margin-inline-start:8px">وضع العرض فقط — التعديل للأدمن</span>');
+}
+
+function renderPriceFilters() {
+  const isRev = state.priceTab === 'revenue';
+  const list = priceList(state.priceTab);
+  const sectors = uniqueValues(isRev ? list : [], 'cust');
+  const types = uniqueValues(isRev ? list : [], 'eq');
+  let html =
+    '<div class="price-bar">' +
+      '<div class="field" style="flex:2 1 220px">' +
+        '<input id="priceSearch" type="search" placeholder="' + (isRev ? 'ابحث بالخط أو القطاع...' : 'ابحث بالخط...') + '" value="' + esc(state.priceQ) + '">' +
+      '</div>';
+  if (isRev) {
+    html +=
+      '<div class="field"><select id="priceSector"><option value="">كل القطاعات</option>' +
+        sectors.map((s) => '<option value="' + esc(s) + '"' + (state.priceSector === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') +
+      '</select></div>' +
+      '<div class="field"><select id="priceType"><option value="">كل المعدات</option>' +
+        types.map((s) => '<option value="' + esc(s) + '"' + (state.priceType === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') +
+      '</select></div>';
+  }
+  html += '</div>';
+  if (!isRev && state.prices && state.prices.meta && state.prices.meta.allowanceKeyNote) {
+    html += '<div class="card-sub" style="margin:-4px 0 10px">' + esc(state.prices.meta.allowanceKeyNote) + '</div>';
+  }
+  $('#priceFilters').innerHTML = html;
+  const s = $('#priceSearch');
+  if (s) s.addEventListener('input', debounce(() => { state.priceQ = s.value; state.pricePage = 1; renderPriceTable(); }, 220));
+  const sec = $('#priceSector');
+  if (sec) sec.addEventListener('change', () => { state.priceSector = sec.value; state.pricePage = 1; renderPriceTable(); });
+  const ty = $('#priceType');
+  if (ty) ty.addEventListener('change', () => { state.priceType = ty.value; state.pricePage = 1; renderPriceTable(); });
+}
+
+function priceFiltered() {
+  const isRev = state.priceTab === 'revenue';
+  const q = String(state.priceQ || '').trim().toLowerCase();
+  return priceList(state.priceTab).filter((it) => {
+    if (q) {
+      const hay = (String(it.route || '') + ' ' + String(it.cust || '') + ' ' + String(it.eq || '')).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    if (isRev && state.priceSector && String(it.cust || '') !== state.priceSector) return false;
+    if (isRev && state.priceType && String(it.eq || '') !== state.priceType) return false;
+    return true;
+  }).sort((a, b) => {
+    const s = state.priceSort || { col: 'n', dir: 'desc' };
+    let av, bv;
+    if (s.col === 'price') { av = num(a.price); bv = num(b.price); }
+    else if (s.col === 'route') { av = String(a.route || ''); bv = String(b.route || ''); }
+    else { av = num(a.n); bv = num(b.n); }
+    if (typeof av === 'string') return s.dir === 'asc' ? av.localeCompare(bv, 'ar') : bv.localeCompare(av, 'ar');
+    return s.dir === 'asc' ? av - bv : bv - av;
+  });
+}
+
+function renderPriceTable() {
+  const isRev = state.priceTab === 'revenue';
+  const rows = priceFiltered();
+  const size = state.pricePageSize;
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  if (state.pricePage > pages) state.pricePage = pages;
+  const from = (state.pricePage - 1) * size;
+  const page = rows.slice(from, from + size);
+  const canEdit = priceCanEdit();
+
+  if (isRev) {
+    const withPrice = rows.filter((r) => num(r.price) > 0);
+    const sum = withPrice.reduce((a, r) => a + num(r.price), 0);
+    const max = withPrice.reduce((a, r) => Math.max(a, num(r.price)), 0);
+    const ships = rows.reduce((a, r) => a + num(r.n), 0);
+    $('#priceKpis').innerHTML = [
+      { label: 'عدد الأسعار', value: fmt(rows.length) },
+      { label: 'متوسط السعر', value: withPrice.length ? fmt(Math.round(sum / withPrice.length)) : '0' },
+      { label: 'أعلى سعر', value: fmt(max) },
+      { label: 'إجمالي الشحنات', value: fmt(ships) }
+    ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:19px">' + k.value + '</div></div>').join('');
+  } else {
+    const withDriver = rows.filter((r) => num(r.driver) > 0);
+    const avg = withDriver.length ? Math.round(withDriver.reduce((a, r) => a + num(r.driver), 0) / withDriver.length) : 0;
+    $('#priceKpis').innerHTML = [
+      { label: 'عدد الخطوط', value: fmt(rows.length) },
+      { label: 'خطوط ليها بدل', value: fmt(withDriver.length) },
+      { label: 'بدون بدل', value: fmt(rows.length - withDriver.length) },
+      { label: 'متوسط البدل', value: fmt(avg) }
+    ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:19px">' + k.value + '</div></div>').join('');
+  }
+
+  if (!rows.length) {
+    $('#priceTable').innerHTML = emptyHtml('مفيش أسعار مطابقة للفلتر', isRev ? 'جرّب تشيل الفلتر أو تعدّل كلمة البحث' : 'البدلات بتتقرأ من تاب «البدلات»');
+    $('#pricePager').innerHTML = '';
+    return;
+  }
+
+  if (window.innerWidth < 760) {
+    $('#priceTable').innerHTML = '<div class="list-mobile">' + page.map((it) => {
+      const idx = rows.indexOf(it) + 1;
+      if (isRev) {
+        return '<div class="row-card">' +
+          '<div class="top"><span>' + esc(it.route) + '</span><span class="num">' + fmt(it.price) + '</span></div>' +
+          '<div class="meta"><span>' + (it.cust ? '<span dir="ltr">' + esc(it.cust) + '</span>' : '—') + '</span><span>·</span><span>' + (it.eq ? '<span dir="ltr">' + esc(it.eq) + '</span>' : '—') + '</span>' +
+            (num(it.ov) ? '<span>·</span><span>مبيت ' + fmt(it.ov) + '</span>' : '') + '</div>' +
+          '<div class="meta"><span>' + fmt(it.n) + ' شحنة</span><span>·</span><span>#' + fmt(idx) + '</span></div>' +
+          (canEdit ? '<div class="bottom">' +
+            '<button class="btn btn-ghost btn-sm" data-pedit="' + esc(it.key) + '">تعديل</button>' +
+            '<button class="btn btn-ghost btn-sm" data-pdel="' + esc(it.key) + '" style="color:var(--bad)">حذف</button>' +
+          '</div>' : '') +
+        '</div>';
+      }
+      return '<div class="row-card">' +
+        '<div class="top"><span>' + esc(it.route) + '</span><span class="num">' + fmt(it.driver) + '</span></div>' +
+        '<div class="meta"><span>بدل التباع: ' + (num(it.tabban) ? fmt(it.tabban) : '٣٥٪ تلقائي') + '</span></div>' +
+        '<div class="meta"><span>' + esc(it.updated || '—') + (it.by ? ' · ' + esc(it.by) : '') + '</span></div>' +
+        (canEdit ? '<div class="bottom">' +
+          '<button class="btn btn-ghost btn-sm" data-pedit="' + esc(it.key) + '">تعديل</button>' +
+          '<button class="btn btn-ghost btn-sm" data-pdel="' + esc(it.key) + '" style="color:var(--bad)">حذف</button>' +
+        '</div>' : '') +
+      '</div>';
+    }).join('') + '</div>';
+    renderPricePager(rows.length, from, page.length);
+    return;
+  }
+
+  const sortArrow = (col) => {
+    const s = state.priceSort || {};
+    if (s.col !== col) return '';
+    return s.dir === 'asc' ? ' ▲' : ' ▼';
+  };
+  let head, body;
+  if (isRev) {
+    head = '<th style="width:46px">#</th>' +
+      '<th data-psort="route" style="cursor:pointer">الخط' + sortArrow('route') + '</th>' +
+      '<th>القطاع</th><th>المعدة</th><th>المبيت</th>' +
+      '<th data-psort="price" style="cursor:pointer">السعر' + sortArrow('price') + '</th>' +
+      '<th data-psort="n" style="cursor:pointer">عدد الشحنات' + sortArrow('n') + '</th>' +
+      (canEdit ? '<th style="width:120px"></th>' : '');
+    body = page.map((it) => {
+      const idx = from + page.indexOf(it) + 1;
+      return '<tr>' +
+        '<td class="num" style="color:var(--muted)">' + fmt(idx) + '</td>' +
+        '<td class="ellipsis" style="max-width:260px" title="' + esc(it.route) + '">' + esc(it.route) + '</td>' +
+        '<td>' + (it.cust ? '<span dir="ltr">' + esc(it.cust) + '</span>' : '—') + '</td>' +
+        '<td>' + (it.eq ? '<span dir="ltr">' + esc(it.eq) + '</span>' : '—') + '</td>' +
+        '<td class="num">' + (num(it.ov) ? fmt(it.ov) : '—') + '</td>' +
+        priceCell(it, canEdit) +
+        '<td class="num">' + fmt(it.n) + '</td>' +
+        (canEdit ? '<td><div style="display:flex;gap:6px">' +
+          '<button class="btn btn-ghost btn-sm" data-pedit="' + esc(it.key) + '">تعديل</button>' +
+          '<button class="btn btn-ghost btn-sm" data-pdel="' + esc(it.key) + '" style="color:var(--bad)">حذف</button>' +
+        '</div></td>' : '') +
+      '</tr>';
+    }).join('');
+  } else {
+    head = '<th style="width:46px">#</th><th>الخط</th><th>بدل السائق</th><th>بدل التباع</th><th>آخر تحديث</th><th>بواسطة</th>' +
+      (canEdit ? '<th style="width:120px"></th>' : '');
+    body = page.map((it) => {
+      const idx = from + page.indexOf(it) + 1;
+      return '<tr>' +
+        '<td class="num" style="color:var(--muted)">' + fmt(idx) + '</td>' +
+        '<td class="ellipsis" style="max-width:300px" title="' + esc(it.route) + '">' + esc(it.route) + '</td>' +
+        allowCell(it, 'driver', canEdit) +
+        allowCell(it, 'tabban', canEdit) +
+        '<td class="num" style="color:var(--muted)">' + esc(it.updated || '—') + '</td>' +
+        '<td>' + esc(it.by || '—') + '</td>' +
+        (canEdit ? '<td><div style="display:flex;gap:6px">' +
+          '<button class="btn btn-ghost btn-sm" data-pedit="' + esc(it.key) + '">تعديل</button>' +
+          '<button class="btn btn-ghost btn-sm" data-pdel="' + esc(it.key) + '" style="color:var(--bad)">حذف</button>' +
+        '</div></td>' : '') +
+      '</tr>';
+    }).join('');
+  }
+  $('#priceTable').innerHTML = '<div class="table-wrap"><table class="data"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  renderPricePager(rows.length, from, page.length);
+}
+
+function priceCell(it, canEdit) {
+  const val = num(it.price);
+  if (!canEdit) return '<td class="num" style="font-weight:800">' + fmt(val) + '</td>';
+  return '<td class="num" style="font-weight:800">' +
+    '<span class="cell-edit" data-price-cell="1" data-kind="revenue" data-key="' + esc(it.key) + '" data-field="price" data-value="' + val + '" title="اضغط للتعديل">' + fmt(val) + '</span>' +
+  '</td>';
+}
+
+function allowCell(it, field, canEdit) {
+  const val = num(it[field]);
+  const auto = field === 'tabban' && !val;
+  if (!canEdit) {
+    return '<td class="num">' + (auto ? '<span class="auto-note">٣٥٪ تلقائي</span>' : fmt(val)) + '</td>';
+  }
+  const inner = auto ? '<span class="auto-note">٣٥٪ تلقائي</span>' : fmt(val);
+  return '<td class="num">' +
+    '<span class="cell-edit" data-price-cell="1" data-kind="allowance" data-key="' + esc(it.key) + '" data-field="' + field + '" data-value="' + val + '" title="اضغط للتعديل">' + inner + '</span>' +
+  '</td>';
+}
+
+function renderPricePager(total, from, shown) {
+  const pages = Math.max(1, Math.ceil(total / state.pricePageSize));
+  const first = total ? from + 1 : 0;
+  const last = from + shown;
+  $('#pricePager').innerHTML =
+    '<div class="pager">' +
+      '<div class="info">' + fmt(first) + '–' + fmt(last) + ' من ' + fmt(total) + ' · صفحة ' + fmt(state.pricePage) + ' من ' + fmt(pages) + '</div>' +
+      '<div class="btns">' +
+        '<button class="btn btn-ghost btn-sm" data-pg="first"' + (state.pricePage <= 1 ? ' disabled' : '') + '>الأولى</button>' +
+        '<button class="btn btn-ghost btn-sm" data-pg="prev"' + (state.pricePage <= 1 ? ' disabled' : '') + '>السابق</button>' +
+        '<button class="btn btn-ghost btn-sm" data-pg="next"' + (state.pricePage >= pages ? ' disabled' : '') + '>التالي</button>' +
+        '<button class="btn btn-ghost btn-sm" data-pg="last"' + (state.pricePage >= pages ? ' disabled' : '') + '>الأخيرة</button>' +
+      '</div>' +
+    '</div>';
+}
+
+/* ------------------------------ تعديل سريع في الجدول ------------------------------ */
+let priceEditLock = false;
+
+function buildSaveItem(kind, it, field, value) {
+  if (kind === 'allowance') {
+    return {
+      route: it.route,
+      driver: field === 'driver' ? value : num(it.driver),
+      tabban: field === 'tabban' ? value : num(it.tabban)
+    };
+  }
+  return { route: it.route, cust: it.cust, eq: it.eq, ov: num(it.ov), br: it.br, price: value, n: num(it.n) };
+}
+
+function startInlineEdit(el) {
+  if (priceEditLock || !priceCanEdit()) return;
+  const kind = el.dataset.kind;
+  const key = el.dataset.key;
+  const field = el.dataset.field;
+  const it = priceItemByKey(kind, key);
+  if (!it) return;
+  const old = el.dataset.value;
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.className = 'price-edit';
+  input.step = '1';
+  input.min = '0';
+  input.value = old;
+  input.setAttribute('inputmode', 'numeric');
+  el.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (commit) => {
+    if (done) return;
+    done = true;
+    priceEditLock = true;
+    const raw = String(input.value || '').trim();
+    const val = Number(raw);
+    if (!commit || raw === '' || !isFinite(val) || val === Number(old)) {
+      priceEditLock = false;
+      renderPriceTable();
+      return;
+    }
+    try {
+      await callApi('savePrice', { kind: kind, item: buildSaveItem(kind, it, field, val) });
+      toast('تم حفظ التعديل', 'ok');
+      await loadPrices(true);
+    } catch (e) {
+      toast(e.message, 'err');
+      await loadPrices(true);
+    }
+    priceEditLock = false;
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+/* ------------------------------ إضافة / تعديل من مودال ------------------------------ */
+function openPriceModal(kind, item) {
+  if (!priceCanEdit()) { toast('التعديل متاح للأدمن فقط', 'warn'); return; }
+  const isRev = kind === 'revenue';
+  const isNew = !item;
+  const sectors = uniqueValues(priceList('revenue'), 'cust');
+  const types = uniqueValues(priceList('revenue'), 'eq');
+  let body = '<form id="priceForm" autocomplete="off">';
+  if (isRev) {
+    body +=
+      '<div class="field"><label>الخط</label><input id="pmRoute" type="text" required value="' + esc(item ? item.route : '') + '" placeholder="مثال: طريق سيكلام - الأقصر"></div>' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>القطاع (العميل)</label><input id="pmCust" type="text" list="pmSectorList" value="' + esc(item ? item.cust : '') + '">' +
+          '<datalist id="pmSectorList">' + sectors.map((s) => '<option value="' + esc(s) + '">').join('') + '</datalist></div>' +
+        '<div class="field"><label>المعدة</label><input id="pmEq" type="text" list="pmTypeList" value="' + esc(item ? item.eq : '') + '">' +
+          '<datalist id="pmTypeList">' + types.map((s) => '<option value="' + esc(s) + '">').join('') + '</datalist></div>' +
+        '<div class="field"><label>عدد ليالي المبيت</label><input id="pmOv" type="number" min="0" step="1" inputmode="numeric" value="' + num(item ? item.ov : 0) + '"></div>' +
+        '<div class="field"><label>السعر (إيراد النقلة)</label><input id="pmPrice" type="number" min="1" step="1" inputmode="numeric" required value="' + (item ? num(item.price) : '') + '"></div>' +
+        '<div class="field"><label>عدد الفروع (للعرض فقط)</label><input id="pmBr" type="text" value="' + esc(item ? item.br : '') + '" placeholder="اختياري"></div>' +
+        '<div class="field"><label>عدد الشحنات</label><input id="pmN" type="number" min="0" step="1" inputmode="numeric" value="' + num(item ? item.n : 0) + '"></div>' +
+      '</div>' +
+      '<div class="card-sub">المفتاح: الخط + القطاع + المعدة + المبيت. لو نفس المفتاح موجود، السعر بيتحدّث بدل ما يتكرر.</div>';
+  } else {
+    body +=
+      '<div class="field"><label>الخط</label><input id="pmRoute" type="text" required value="' + esc(item ? item.route : '') + '" placeholder="مثال: طريق سيكلام - الأقصر"></div>' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>بدل السائق</label><input id="pmDriver" type="number" min="0" step="1" inputmode="numeric" value="' + num(item ? item.driver : 0) + '"></div>' +
+        '<div class="field"><label>بدل التباع</label><input id="pmTabban" type="number" min="0" step="1" inputmode="numeric" value="' + (item && num(item.tabban) ? num(item.tabban) : '') + '" placeholder="فاضي = ٣٥٪ تلقائي"></div>' +
+      '</div>' +
+      '<div class="card-sub">بدل التباع لو سبته فاضي بيتحسب من نسبة الإعدادات (٣٥٪ حاليًا).</div>';
+  }
+  body += '</form>';
+  const box = openModal({
+    title: (isNew ? 'إضافة ' : 'تعديل ') + (isRev ? 'سعر نقل' : 'بدل'),
+    body: body,
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button>' +
+            '<button class="btn btn-primary" id="priceSaveBtn">حفظ</button>',
+    onMount: (root) => {
+      const btn = $('#priceSaveBtn', root);
+      const form = $('#priceForm', root);
+      const save = async (e) => {
+        if (e) e.preventDefault();
+        const route = $('#pmRoute', root).value.trim();
+        if (!route) { toast('الخط مطلوب', 'warn'); return; }
+        let payload;
+        if (isRev) {
+          const price = Number($('#pmPrice', root).value);
+          if (!isFinite(price) || price <= 0) { toast('السعر لازم يكون رقم أكبر من صفر', 'warn'); return; }
+          payload = {
+            route: route,
+            cust: $('#pmCust', root).value.trim(),
+            eq: $('#pmEq', root).value.trim(),
+            ov: Number($('#pmOv', root).value) || 0,
+            br: $('#pmBr', root).value.trim(),
+            price: price,
+            n: Number($('#pmN', root).value) || 0
+          };
+        } else {
+          const driver = Number($('#pmDriver', root).value) || 0;
+          const tabRaw = String($('#pmTabban', root).value).trim();
+          if (driver < 0) { toast('البدل لازم يكون رقم موجب', 'warn'); return; }
+          payload = { route: route, driver: driver, tabban: tabRaw === '' ? 0 : Number(tabRaw) };
+        }
+        btn.disabled = true;
+        btn.textContent = 'جاري الحفظ...';
+        try {
+          const res = await callApi('savePrice', { kind: kind, item: payload });
+          closeModal();
+          toast(res.created ? 'تمت الإضافة' : 'تم تعديل السعر', 'ok');
+          await loadPrices(true);
+        } catch (err) {
+          toast(err.message, 'err');
+          btn.disabled = false;
+          btn.textContent = 'حفظ';
+        }
+      };
+      btn.addEventListener('click', save);
+      form.addEventListener('submit', save);
+    }
+  });
+  return box;
+}
+
+async function deletePriceItem(kind, key) {
+  if (!priceCanEdit()) { toast('التعديل متاح للأدمن فقط', 'warn'); return; }
+  const it = priceItemByKey(kind, key);
+  if (!it) return;
+  const label = kind === 'revenue'
+    ? 'سعر «' + it.route + '» (' + (it.cust || 'بدون قطاع') + ' · ' + (it.eq || 'بدون معدة') + ') = ' + fmt(it.price)
+    : 'بدل «' + it.route + '» = ' + fmt(it.driver);
+  const ok = await confirmDialog({
+    title: 'حذف',
+    message: 'هتحذف ' + label + '؟',
+    note: 'الحذف بيتسجل في سجل التعديلات وممكن ترجعه من هناك.',
+    confirmText: 'حذف',
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    await callApi('deletePrice', { kind: kind, item: { route: it.route, cust: it.cust, eq: it.eq, ov: it.ov } });
+    toast('تم الحذف', 'ok');
+    await loadPrices(true);
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+/* ------------------------------ الزيادة الجماعية ------------------------------ */
+function openBulkModal() {
+  if (!priceCanEdit()) { toast('التعديل متاح للأدمن فقط', 'warn'); return; }
+  const sectors = uniqueValues(priceList('revenue'), 'cust');
+  const types = uniqueValues(priceList('revenue'), 'eq');
+  const body =
+    '<form id="bulkForm" autocomplete="off">' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>النوع</label><select id="bulkKind">' +
+          '<option value="revenue"' + (state.priceTab === 'revenue' ? ' selected' : '') + '>أسعار النقل</option>' +
+          '<option value="allowance"' + (state.priceTab === 'allowance' ? ' selected' : '') + '>البدلات</option>' +
+        '</select></div>' +
+        '<div class="field"><label>الطريقة</label><select id="bulkMode">' +
+          '<option value="percent">نسبة %</option><option value="amount">مبلغ ثابت</option>' +
+        '</select></div>' +
+        '<div class="field"><label>القيمة</label><input id="bulkValue" type="number" step="0.01" inputmode="decimal" placeholder="مثال: 10 أو -5"></div>' +
+        '<div class="field hidden" id="bulkFieldWrap"><label>الحقل</label><select id="bulkField">' +
+          '<option value="driver">بدل السائق</option><option value="tabban">بدل التباع</option>' +
+        '</select></div>' +
+        '<div class="field full"><label>فلتر الخط (جزء من الاسم)</label><input id="bulkRoute" type="text" placeholder="مثال: سيكلام — سيبه فاضي لكل الخطوط"></div>' +
+        '<div class="field" id="bulkSectorWrap"><label>القطاع</label><select id="bulkSector"><option value="">كل القطاعات</option>' +
+          sectors.map((s) => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('') + '</select></div>' +
+        '<div class="field" id="bulkTypeWrap"><label>نوع المعدة</label><select id="bulkType"><option value="">كل المعدات</option>' +
+          types.map((s) => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('') + '</select></div>' +
+      '</div>' +
+      '<div class="warn-note" id="bulkNote">القيمة السالبة بتنقص. المعاينة مش بتغيّر حاجة — التطبيق بس هو اللي بيكتب على الشيت.</div>' +
+      '<div id="bulkPreview"></div>' +
+    '</form>';
+  const box = openModal({
+    title: 'زيادة جماعية',
+    body: body,
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button>' +
+            '<button class="btn btn-ghost" id="bulkPreviewBtn">معاينة</button>' +
+            '<button class="btn btn-primary" id="bulkApplyBtn" disabled>تطبيق</button>',
+    onMount: (root) => {
+      const kindSel = $('#bulkKind', root);
+      const syncKind = () => {
+        const isRev = kindSel.value === 'revenue';
+        $('#bulkFieldWrap', root).classList.toggle('hidden', isRev);
+        $('#bulkSectorWrap', root).classList.toggle('hidden', !isRev);
+        $('#bulkTypeWrap', root).classList.toggle('hidden', !isRev);
+        $('#bulkPreview', root).innerHTML = '';
+        $('#bulkApplyBtn', root).disabled = true;
+      };
+      kindSel.addEventListener('change', syncKind);
+      syncKind();
+
+      const collect = () => ({
+        kind: kindSel.value,
+        mode: $('#bulkMode', root).value,
+        value: Number($('#bulkValue', root).value),
+        field: $('#bulkField', root).value,
+        filter: {
+          route: $('#bulkRoute', root).value.trim(),
+          sector: kindSel.value === 'revenue' ? $('#bulkSector', root).value : '',
+          type: kindSel.value === 'revenue' ? $('#bulkType', root).value : ''
+        },
+        month: state.month
+      });
+
+      const doPreview = async () => {
+        const payload = collect();
+        if (!payload.value) { toast('اكتب قيمة الزيادة', 'warn'); return; }
+        const btn = $('#bulkPreviewBtn', root);
+        btn.disabled = true;
+        btn.textContent = 'جاري الحساب...';
+        try {
+          const res = await callApi('bulkPrice', Object.assign({}, payload, { apply: false }));
+          state.bulkPreview = { payload: payload, res: res };
+          $('#bulkPreview', root).innerHTML =
+            '<div class="sec-title">نتيجة المعاينة</div>' +
+            '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">' +
+              '<div class="kpi"><div class="label">عدد الصفوف</div><div class="value" style="font-size:19px">' + fmt(res.count) + '</div></div>' +
+              '<div class="kpi"><div class="label">الإجمالي قبل</div><div class="value" style="font-size:19px">' + fmt(res.beforeTotal) + '</div></div>' +
+              '<div class="kpi"><div class="label">الإجمالي بعد</div><div class="value" style="font-size:19px">' + fmt(res.afterTotal) + '</div></div>' +
+              '<div class="kpi"><div class="label">الفرق</div><div class="value" style="font-size:19px;color:' + (res.delta >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' +
+                (res.delta >= 0 ? '+' : '') + fmt(res.delta) + '</div></div>' +
+            '</div>' +
+            '<div class="card-sub" style="margin:8px 0">أقل تغيير <span dir="ltr">' + fmt(res.minChangePct, 2) + '%</span> · أعلى تغيير <span dir="ltr">' + fmt(res.maxChangePct, 2) + '%</span></div>' +
+            '<div class="table-wrap"><table class="data" style="min-width:0"><thead><tr><th>الخط</th><th>القطاع</th><th>المعدة</th><th>قبل</th><th>بعد</th></tr></thead><tbody>' +
+            (res.sample || []).map((s) =>
+              '<tr><td class="ellipsis" style="max-width:220px">' + esc(s.route) + '</td><td>' + (s.cust ? '<span dir="ltr">' + esc(s.cust) + '</span>' : '—') + '</td><td>' + (s.eq ? '<span dir="ltr">' + esc(s.eq) + '</span>' : '—') + '</td>' +
+              '<td class="num">' + fmt(s.before) + '</td><td class="num" style="font-weight:800">' + fmt(s.after) + '</td></tr>'
+            ).join('') +
+            '</tbody></table></div>' +
+            (((res.sample || []).length < res.count) ? '<div class="card-sub" style="margin-top:6px">معروض ' + fmt((res.sample || []).length) + ' من ' + fmt(res.count) + '</div>' : '');
+          $('#bulkApplyBtn', root).disabled = false;
+        } catch (e) {
+          $('#bulkPreview', root).innerHTML = '';
+          $('#bulkApplyBtn', root).disabled = true;
+          toast(e.message, 'err');
+        }
+        btn.disabled = false;
+        btn.textContent = 'معاينة';
+      };
+
+      $('#bulkPreviewBtn', root).addEventListener('click', doPreview);
+      $('#bulkApplyBtn', root).addEventListener('click', async () => {
+        const pv = state.bulkPreview;
+        if (!pv) return;
+        const ok = await confirmDialog({
+          title: 'تأكيد الزيادة الجماعية',
+          html: 'هيتغير <b>' + fmt(pv.res.count) + '</b> صف.<br>الإجمالي من <b>' + fmt(pv.res.beforeTotal) + '</b> إلى <b>' + fmt(pv.res.afterTotal) + '</b><br>الفرق: <b>' + fmt(pv.res.delta) + '</b>',
+          note: 'العملية بتتسجل في سجل التعديلات وممكن ترجعها.',
+          confirmText: 'تطبيق',
+          danger: pv.res.delta < 0
+        });
+        if (!ok) return;
+        const btn = $('#bulkApplyBtn', root);
+        btn.disabled = true;
+        btn.textContent = 'جاري التطبيق...';
+        try {
+          const res = await callApi('bulkPrice', Object.assign({}, pv.payload, { apply: true }));
+          closeModal();
+          toast('تم تطبيق الزيادة على ' + fmt(res.count) + ' صف', 'ok');
+          state.bulkPreview = null;
+          await loadPrices(true);
+        } catch (e) {
+          toast(e.message, 'err');
+          btn.disabled = false;
+          btn.textContent = 'تطبيق';
+        }
+      });
+    }
+  });
+  return box;
+}
+
+/* ------------------------------ سجل التعديلات ------------------------------ */
+function historyKeyLabel(h) {
+  const parts = String(h.key || '').split('|');
+  if (h.kind === 'إيراد') {
+    return parts[0] + (parts[1] ? ' · ' + parts[1] : '') + (parts[2] ? ' · ' + parts[2] : '');
+  }
+  return parts[0] || h.key;
+}
+
+function renderHistoryTable(list, canEdit) {
+  if (!list.length) return emptyHtml('مفيش تعديلات مسجلة', 'أي تعديل على الأسعار أو البدلات بيتسجل هنا');
+  const badgeOf = (a) => a === 'حذف' ? 'b-bad' : a === 'إضافة' ? 'b-ok' : a === 'رجوع' ? 'b-warn' : 'b-mute';
+  return '<div class="hist-list">' + list.map((h) => {
+    const hasBefore = !(h.before === '' || h.before === null || h.before === undefined);
+    const beforeTxt = hasBefore ? fmt(h.before) : '—';
+    const afterTxt = (h.after === '' || h.after === null || h.after === undefined) ? '—' : fmt(h.after);
+    return '<div class="hist-row">' +
+      '<div class="hist-top">' +
+        '<span class="badge ' + badgeOf(h.action) + '">' + esc(h.action || '—') + '</span>' +
+        '<span class="hist-key" title="' + esc(h.key) + '">' + esc(historyKeyLabel(h)) + '</span>' +
+        '<span class="hist-time">' + esc(h.at || '') + '</span>' +
+      '</div>' +
+      '<div class="hist-meta">' +
+        '<span>' + esc(h.field || '—') + '</span>' +
+        '<span class="hist-change" dir="ltr">' + beforeTxt + ' <span class="arr">→</span> <span class="new">' + afterTxt + '</span></span>' +
+        '<span class="hist-user">' + esc(h.user || '') + '</span>' +
+        (canEdit && hasBefore ? '<button class="btn btn-ghost btn-sm" data-prollback="1" data-hkey="' + esc(h.key) + '" data-hfield="' + esc(h.field) + '" data-hid="' + esc(h.id) + '">رجوع</button>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('') + '</div>';
+}
+
+async function openPriceHistory() {
+  const box = openModal({
+    title: 'سجل التعديلات',
+    body: loadingHtml('جاري تحميل السجل...'),
+    footer: '<button class="btn btn-ghost" data-close="1">إغلاق</button>'
+  });
+  try {
+    const res = await callApi('priceHistory', { limit: 200 });
+    const list = res.history || [];
+    const canEdit = priceCanEdit();
+    $('.modal-body', box).innerHTML =
+      '<div class="card-sub" style="margin-bottom:8px">آخر ' + fmt(list.length) + ' تعديل — الأحدث فوق</div>' +
+      renderHistoryTable(list, canEdit);
+  } catch (e) {
+    $('.modal-body', box).innerHTML = emptyHtml('تعذّر تحميل السجل', e.message);
+  }
+}
+
+async function rollbackPrice(hkey, hfield, hid) {
+  const ok = await confirmDialog({
+    title: 'رجوع لسعر قديم',
+    message: 'هترجع القيمة القديمة للسجل المحدد؟',
+    confirmText: 'رجوع',
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    const res = await callApi('rollbackPrice', { key: hkey, field: hfield, id: hid });
+    toast('تم الرجوع إلى ' + fmt(res.to), 'ok');
+    closeAllModals();
+    await loadPrices(true);
+    openPriceHistory();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+/* ------------------------------ ربط الأحداث ------------------------------ */
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-ptab]');
+  if (tab) {
+    if (state.priceTab !== tab.dataset.ptab) {
+      state.priceTab = tab.dataset.ptab;
+      state.priceQ = '';
+      state.priceSector = '';
+      state.priceType = '';
+      state.pricePage = 1;
+      renderPrices();
+    }
+    return;
+  }
+  const pg = e.target.closest('[data-pg]');
+  if (pg) {
+    const total = priceFiltered().length;
+    const pages = Math.max(1, Math.ceil(total / state.pricePageSize));
+    const act = pg.dataset.pg;
+    if (act === 'first') state.pricePage = 1;
+    else if (act === 'prev') state.pricePage = Math.max(1, state.pricePage - 1);
+    else if (act === 'next') state.pricePage = Math.min(pages, state.pricePage + 1);
+    else if (act === 'last') state.pricePage = pages;
+    renderPriceTable();
+    return;
+  }
+  const sortEl = e.target.closest('[data-psort]');
+  if (sortEl) {
+    const col = sortEl.dataset.psort;
+    const s = state.priceSort || { col: 'n', dir: 'desc' };
+    state.priceSort = { col: col, dir: s.col === col && s.dir === 'desc' ? 'asc' : 'desc' };
+    renderPriceTable();
+    return;
+  }
+  const cell = e.target.closest('[data-price-cell]');
+  if (cell) { startInlineEdit(cell); return; }
+  const ed = e.target.closest('[data-pedit]');
+  if (ed) { openPriceModal(state.priceTab, priceItemByKey(state.priceTab, ed.dataset.pedit)); return; }
+  const del = e.target.closest('[data-pdel]');
+  if (del) { deletePriceItem(state.priceTab, del.dataset.pdel); return; }
+  const rb = e.target.closest('[data-prollback]');
+  if (rb) { rollbackPrice(rb.dataset.hkey, rb.dataset.hfield, rb.dataset.hid); return; }
+  if (e.target.closest('#priceAddBtn')) { openPriceModal(state.priceTab, null); return; }
+  if (e.target.closest('#priceBulkBtn')) { openBulkModal(); return; }
+  if (e.target.closest('#priceHistoryBtn')) { openPriceHistory(); return; }
+});
+</script>
+<script>
+/* ============================================================================
+   خريطة خطوط السير — Leaflet + OpenStreetMap
+   خط لكل نقلة من المصدر للوجهة (وأي محطات وسيطة)، بلون الحالة، مع الكيلومترات.
+   ============================================================================ */
+state.mapData = state.mapData || null;
+state.mapFilters = state.mapFilters || { date: '', vehicle: '', sector: '', status: '' };
+state.leaflet = state.leaflet || { map: null, layer: null, focused: '' };
+
+async function loadMap(force) {
+  if (state.mapData && !force) { renderMap(); return; }
+  $('#mapTrips').innerHTML = loadingHtml('جاري تجهيز الخريطة...');
+  try {
+    const res = await callApi('mapData', { month: state.month, filter: state.mapFilters });
+    state.mapData = res;
+  } catch (err) {
+    state.mapData = { error: err.message, trips: [], unmatched: [] };
+  }
+  renderMap();
+}
+
+function mapStatusColor(s) {
+  if (s === 'done') return '#15803d';
+  if (s === 'todo') return '#b45309';
+  return '#64748b';
+}
+
+function renderMap() {
+  const d = state.mapData || {};
+  if (d.error) {
+    $('#mapFilters').innerHTML = '';
+    $('#mapKpis').innerHTML = '';
+    $('#mapBox').innerHTML = emptyHtml('تعذّر تحميل الخريطة', d.error);
+    $('#mapTrips').innerHTML = '';
+    $('#mapUnmatched').innerHTML = '';
+    return;
+  }
+  renderMapFilters(d);
+  const trips = d.trips || [];
+  const done = trips.filter((t) => t.status === 'done').length;
+  const todo = trips.filter((t) => t.status === 'todo').length;
+  $('#mapSub').textContent = 'شهر ' + esc(state.month) + ' — ' + fmt(trips.length) + ' خط مرسوم';
+  $('#mapKpis').innerHTML = [
+    { label: 'خطوط مرسومة', value: fmt(trips.length) },
+    { label: 'تم التنفيذ', value: fmt(done) },
+    { label: 'لسه', value: fmt(todo) },
+    { label: 'إجمالي الكيلومترات', value: fmt(d.kmsTotal) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:19px">' + k.value + '</div></div>').join('');
+
+  if (typeof L === 'undefined') {
+    $('#mapBox').innerHTML = emptyHtml('مكتبة الخريطة مش محمّلة', 'الخريطة محتاجة إنترنت أول مرة عشان تحمّل Leaflet');
+  } else if (!trips.length) {
+    $('#mapBox').innerHTML = emptyHtml('مفيش نقلات مطابقة', 'جرّب تغيّر الفلتر');
+  } else {
+    drawMapTrips(trips);
+  }
+  renderMapUnmatched(d);
+  renderMapTripsTable(trips);
+}
+
+function renderMapFilters(d) {
+  const f = state.mapFilters;
+  const vehicles = d.vehicles || [];
+  const sectors = d.sectors || [];
+  const dates = (d.dates || []).slice().reverse();
+  $('#mapFilters').innerHTML =
+    '<div class="field"><select id="mapDate"><option value="">كل التواريخ</option>' +
+      dates.map((x) => '<option value="' + esc(x) + '"' + (f.date === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="field"><select id="mapVehicle"><option value="">كل العربيات</option>' +
+      vehicles.map((x) => '<option value="' + esc(x) + '"' + (f.vehicle === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="field"><select id="mapSector"><option value="">كل القطاعات</option>' +
+      sectors.map((x) => '<option value="' + esc(x) + '"' + (f.sector === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="field"><select id="mapStatus">' +
+      '<option value="">كل الحالات</option>' +
+      '<option value="done"' + (f.status === 'done' ? ' selected' : '') + '>تم التنفيذ</option>' +
+      '<option value="todo"' + (f.status === 'todo' ? ' selected' : '') + '>لسه</option>' +
+    '</select></div>' +
+    '<button class="btn btn-ghost btn-sm" id="mapResetBtn" style="align-self:flex-end;margin-bottom:14px">إلغاء الفلتر</button>';
+  const bind = (id, key) => {
+    const el = $('#' + id);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      state.mapFilters[key] = el.value;
+      loadMap(true);
+    });
+  };
+  bind('mapDate', 'date');
+  bind('mapVehicle', 'vehicle');
+  bind('mapSector', 'sector');
+  bind('mapStatus', 'status');
+  const reset = $('#mapResetBtn');
+  if (reset) reset.addEventListener('click', () => {
+    state.mapFilters = { date: '', vehicle: '', sector: '', status: '' };
+    loadMap(true);
+  });
+}
+
+function drawMapTrips(trips) {
+  const box = $('#mapBox');
+  if (!state.leaflet.map) {
+    box.innerHTML = '';
+    const map = L.map(box, { scrollWheelZoom: true, attributionControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    state.leaflet.map = map;
+    state.leaflet.layer = L.layerGroup().addTo(map);
+  }
+  const map = state.leaflet.map;
+  state.leaflet.layer.clearLayers();
+  const bounds = [];
+  trips.forEach((t) => {
+    const latlngs = t.points.map((p) => [p.lat, p.lon]);
+    latlngs.forEach((ll) => bounds.push(ll));
+    const color = mapStatusColor(t.status);
+    const popupHtml =
+      '<div style="font-family:Cairo,sans-serif;direction:rtl;font-size:12.5px;line-height:1.7">' +
+      '<b>' + esc(t.route) + '</b><br>' +
+      esc(t.date) + ' · <span class="plate">' + esc(t.vehicle) + '</span> · ' + esc(t.driver) + '<br>' +
+      'القطاع: ' + esc(t.sector || '—') + ' · المعدة: ' + esc(t.type || '—') + '<br>' +
+      'المسافة: ' + fmt(t.kms) + ' كم · ' + (t.status === 'done' ? 'تم التنفيذ' : t.status === 'todo' ? 'لسه' : 'غير محدد') +
+      '</div>';
+    if (t.points.length === 1) {
+      state.leaflet.layer.addLayer(L.circleMarker(latlngs[0], {
+        radius: 8, color: color, fillColor: color, fillOpacity: 0.75, weight: 2
+      }).bindPopup(popupHtml).bindTooltip(esc(t.points[0].name) + ' (من غير وجهة)', { direction: 'top' }));
+      return;
+    }
+    const line = L.polyline(latlngs, { color: color, weight: 2.5, opacity: 0.75 });
+    line.bindPopup(popupHtml);
+    state.leaflet.layer.addLayer(line);
+    const first = t.points[0];
+    const last = t.points[t.points.length - 1];
+    state.leaflet.layer.addLayer(L.circleMarker([first.lat, first.lon], {
+      radius: 4, color: color, fillColor: '#fff', fillOpacity: 1, weight: 2
+    }).bindTooltip('من: ' + esc(first.name), { direction: 'top' }));
+    state.leaflet.layer.addLayer(L.circleMarker([last.lat, last.lon], {
+      radius: 6, color: color, fillColor: color, fillOpacity: 1, weight: 2
+    }).bindTooltip('إلى: ' + esc(last.name), { direction: 'top' }));
+  });
+  if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
+  setTimeout(() => map.invalidateSize(), 60);
+}
+
+function renderMapUnmatched(d) {
+  const box = $('#mapUnmatched');
+  const canEdit = state.user && state.user.role === 'Admin';
+  if (!d.unmatchedCount) {
+    box.innerHTML = '<div class="card-sub" style="margin-top:10px">كل الأماكن ليها إحداثيات — مفيش خطوط ناقصة.</div>';
+    return;
+  }
+  box.innerHTML =
+    '<div class="sec-title" style="margin-top:12px">أماكن ناقصة إحداثيات (' + fmt(d.skipped) + ' نقلة في ' + fmt(d.unmatchedCount) + ' خط)</div>' +
+    '<div class="card-sub" style="margin-bottom:8px">الخطوط دي مش مرسومة لأن فيه مكان مش موجود في تاب «إحداثيات». ' +
+      (canEdit ? 'تقدر تجيب الإحداثيات تلقائيًا أو تضيفها من الشيت.' : 'كلّم الأدمن يضيفها.') + '</div>' +
+    (canEdit ? '<button class="btn btn-ghost btn-sm" id="mapGeocodeBtn">جلب إحداثيات الأماكن الناقصة</button>' : '') +
+    '<div class="table-wrap" style="margin-top:8px"><table class="data" style="min-width:0"><thead><tr><th>الخط</th><th>عدد النقلات</th></tr></thead><tbody>' +
+    (d.unmatched || []).map((u) => '<tr><td>' + esc(u.route) + '</td><td class="num">' + fmt(u.count) + '</td></tr>').join('') +
+    '</tbody></table></div>';
+  const btn = $('#mapGeocodeBtn');
+  if (btn) btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'جاري الجلب... (بياخد دقيقة)';
+    try {
+      const res = await callApi('geocodeMissing', { month: state.month, limit: 20 });
+      toast('اتضاف ' + fmt(res.added) + ' مكان', 'ok');
+      await loadMap(true);
+    } catch (e) {
+      toast(e.message, 'err');
+      btn.disabled = false;
+      btn.textContent = 'جلب إحداثيات الأماكن الناقصة';
+    }
+  });
+}
+
+function renderMapTripsTable(trips) {
+  if (!trips.length) { $('#mapTrips').innerHTML = ''; return; }
+  const rows = trips.slice(0, 60);
+  $('#mapTrips').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>التاريخ</th><th>السيارة</th><th>السائق</th><th>الخط</th><th>المسافة</th><th>الحالة</th><th></th>' +
+    '</tr></thead><tbody>' +
+    rows.map((t, i) =>
+      '<tr>' +
+        '<td class="num">' + esc(t.date) + '</td>' +
+        '<td class="plate">' + esc(t.vehicle) + '</td>' +
+        '<td>' + esc(t.driver) + '</td>' +
+        '<td class="ellipsis" style="max-width:220px">' + esc(t.route) + '</td>' +
+        '<td class="num">' + fmt(t.kms) + '</td>' +
+        '<td>' + statusBadge(t.status) + '</td>' +
+        '<td><button class="btn btn-ghost btn-sm" data-maptrip="' + i + '">على الخريطة</button></td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table></div>' +
+    (trips.length > rows.length ? '<div class="card-sub" style="margin-top:6px">معروض ' + fmt(rows.length) + ' من ' + fmt(trips.length) + ' نقلة</div>' : '');
+  $$('#mapTrips [data-maptrip]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const t = rows[Number(b.dataset.maptrip)];
+      if (!t || !state.leaflet.map) return;
+      const latlngs = t.points.map((p) => [p.lat, p.lon]);
+      state.leaflet.map.fitBounds(latlngs, { padding: [40, 40] });
+      document.getElementById('mapBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+}
+</script>
+<script>
+/* ============================================================================
+   التشغيل: «المفروض فين» للأسطول + ترتيب العربيات والسواقين والتباعين
+   كل الأرقام من بيانات النقلات نفسها (مفيش تتبع GPS).
+   ============================================================================ */
+state.fleetExpected = state.fleetExpected || null;
+state.util = state.util || null;
+state.crew = state.crew || null;
+state.opsTab = state.opsTab || 'vehicles';
+state.opsSort = state.opsSort || { col: 'trips', dir: 'desc' };
+
+function expectedBadge(s) {
+  if (s === 'busy') return '<span class="badge b-info">مشغولة النهاردة</span>';
+  if (s === 'available') return '<span class="badge b-ok">متاحة</span>';
+  if (s === 'stopped') return '<span class="badge b-bad">واقفة كتير</span>';
+  return '<span class="badge b-mute">مفيش نقلات</span>';
+}
+
+async function loadFleetExpected(force) {
+  if (state.fleetExpected && !force) { renderFleetExpected(); return; }
+  $('#fleetExpectedBox').innerHTML = loadingHtml('جاري تحليل آخر نقلات كل عربية...');
+  try {
+    const res = await callApi('fleetExpected', { month: state.month });
+    state.fleetExpected = res;
+  } catch (e) {
+    state.fleetExpected = { error: e.message, vehicles: [], counts: {} };
+  }
+  renderFleetExpected();
+}
+
+function renderFleetExpected() {
+  const d = state.fleetExpected || {};
+  if (d.error) { $('#fleetExpectedBox').innerHTML = emptyHtml('تعذّر التحميل', d.error); return; }
+  const c = d.counts || {};
+  const list = d.vehicles || [];
+  $('#fleetExpectedKpis').innerHTML = [
+    { label: 'متاحة النهاردة', value: fmt(c.available), cls: 'k-ok' },
+    { label: 'مشغولة النهاردة', value: fmt(c.busy), cls: 'k-navy' },
+    { label: 'واقفة أكتر من ' + fmt(d.idleStoppedDays || 3) + ' أيام', value: fmt(c.stopped), cls: 'k-bad' },
+    { label: 'إجمالي العربيات', value: fmt(c.total), cls: '' }
+  ].map((k) => '<div class="kpi ' + k.cls + '"><div class="label">' + esc(k.label) + '</div><div class="value">' + k.value + '</div></div>').join('');
+  if (!list.length) { $('#fleetExpectedBox').innerHTML = emptyHtml('مفيش عربيات في الشهر ده'); return; }
+  if (window.innerWidth < 760) {
+    $('#fleetExpectedBox').innerHTML = '<div class="list-mobile">' + list.map((v) =>
+      '<div class="row-card">' +
+        '<div class="top"><span class="plate">' + esc(v.vehicle) + '</span>' + expectedBadge(v.status) + '</div>' +
+        '<div class="meta"><span>آخر نقلة: ' + esc(v.lastRoute || '—') + '</span></div>' +
+        '<div class="meta"><span>' + esc(v.lastDate || '—') + '</span><span>·</span><span>' +
+          (v.daysSince === null ? '—' : 'فاضية من ' + fmt(v.daysSince) + ' يوم') + '</span></div>' +
+        '<div class="meta"><span>الموقع المتوقع: ' + esc(v.expectedAt || '—') + '</span></div>' +
+        (v.nextDate ? '<div class="meta"><span>بعدها: ' + esc(v.nextRoute) + ' · ' + esc(v.nextDate) + '</span></div>' : '') +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+  $('#fleetExpectedBox').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>السيارة</th><th>آخر نقلة</th><th>التاريخ</th><th>فاضية من</th><th>الموقع المتوقع</th><th>النقلة اللي بعدها</th><th>الحالة المقترحة</th>' +
+    '</tr></thead><tbody>' +
+    list.map((v) =>
+      '<tr>' +
+        '<td style="font-weight:800" class="plate">' + esc(v.vehicle) + '</td>' +
+        '<td class="ellipsis" style="max-width:240px" title="' + esc(v.lastRoute) + '">' + esc(v.lastRoute || '—') + '</td>' +
+        '<td class="num">' + esc(v.lastDate || '—') + '</td>' +
+        '<td class="num">' + (v.daysSince === null ? '—' : fmt(v.daysSince) + ' يوم') + '</td>' +
+        '<td><b>' + esc(v.expectedAt || '—') + '</b></td>' +
+        '<td class="ellipsis" style="max-width:200px">' + (v.nextDate ? esc(v.nextRoute) + ' · ' + esc(v.nextDate) : '—') + '</td>' +
+        '<td>' + expectedBadge(v.status) + '</td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table></div>' +
+    '<div class="card-sub" style="margin-top:8px">«الموقع المتوقع» = وجهة آخر نقلة مسجلة. ده تحليل من التواريخ اللي في الشيت، مش تتبع لحظي.</div>' +
+    '<div class="card-sub" style="margin-top:4px">النهاردة فيه ' + fmt(d.todayTrips) + ' نقلة مسجلة' +
+      (d.noVehicleToday ? '، منهم ' + fmt(d.noVehicleToday) + ' من غير عربية محددة' : '') + '. ' +
+      '«واقفة كتير» معناها آخر نقلة مسجلة من أكتر من ' + fmt(d.idleStoppedDays || 3) + ' أيام — وممكن تكون نقلاتها مش متسجلة في الشيت.</div>';
+}
+
+/* ------------------------------ التشغيل والترتيب ------------------------------ */
+async function loadOps(force) {
+  if (state.util && state.crew && !force) { renderOps(); return; }
+  $('#opsBody').innerHTML = loadingHtml('جاري حساب التشغيل والترتيب...');
+  try {
+    const [u, c] = await Promise.all([
+      callApi('utilization', { month: state.month }),
+      callApi('crewRanking', { month: state.month })
+    ]);
+    state.util = u;
+    state.crew = c;
+  } catch (e) {
+    $('#opsBody').innerHTML = emptyHtml('تعذّر التحميل', e.message);
+    return;
+  }
+  renderOps();
+}
+
+function renderOps() {
+  const tabs = [
+    { id: 'vehicles', label: 'تشغيل العربيات', n: (state.util && state.util.vehicles || []).length },
+    { id: 'drivers', label: 'ترتيب السواقين', n: (state.crew && state.crew.drivers || []).length },
+    { id: 'tabban', label: 'ترتيب التباعين', n: (state.crew && state.crew.tabban || []).length }
+  ];
+  $('#opsTabs').innerHTML = tabs.map((t) =>
+    '<button class="chip' + (state.opsTab === t.id ? ' active' : '') + '" data-otab="' + t.id + '">' + esc(t.label) +
+    ' <span class="c">' + fmt(t.n) + '</span></button>'
+  ).join('');
+  if (state.opsTab === 'vehicles') renderOpsVehicles();
+  else if (state.opsTab === 'drivers') renderOpsCrew('drivers');
+  else renderOpsCrew('tabban');
+}
+
+function sortRows(rows, cols) {
+  const s = state.opsSort || { col: 'trips', dir: 'desc' };
+  const out = rows.slice().sort((a, b) => {
+    const av = a[s.col], bv = b[s.col];
+    if (typeof av === 'string') return s.dir === 'asc' ? String(av).localeCompare(String(bv), 'ar') : String(bv).localeCompare(String(av), 'ar');
+    return s.dir === 'asc' ? num(av) - num(bv) : num(bv) - num(av);
+  });
+  return out;
+}
+
+function opsHead(cols) {
+  const s = state.opsSort || {};
+  return '<tr>' + cols.map((c) => {
+    const arrow = s.col === c.id ? (s.dir === 'asc' ? ' ▲' : ' ▼') : '';
+    return '<th' + (c.sort ? ' data-osort="' + c.id + '" style="cursor:pointer"' : '') + (c.num ? ' class="num"' : '') + '>' + esc(c.label) + arrow + '</th>';
+  }).join('') + '</tr>';
+}
+
+function renderOpsVehicles() {
+  const u = state.util || {};
+  const t = u.totals || {};
+  const rows = sortRows(u.vehicles || []);
+  $('#opsKpis').innerHTML = [
+    { label: 'عدد العربيات', value: fmt(t.vehicles) },
+    { label: 'إجمالي النقلات', value: fmt(t.trips) },
+    { label: 'إجمالي الكيلومترات', value: fmt(t.kms) },
+    { label: 'الإيراد', value: fmt(t.revenue) },
+    { label: 'الهامش', value: fmt(t.margin) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:18px">' + k.value + '</div></div>').join('');
+  const cols = [
+    { id: 'rank', label: '#' }, { id: 'vehicle', label: 'السيارة', sort: true },
+    { id: 'trips', label: 'نقلات', sort: true, num: true }, { id: 'kms', label: 'كم', sort: true, num: true },
+    { id: 'activeDays', label: 'أيام تشغيل', sort: true, num: true }, { id: 'idleDays', label: 'أيام وقوف', sort: true, num: true },
+    { id: 'avgKms', label: 'متوسط كم/نقلة', sort: true, num: true },
+    { id: 'revenue', label: 'إيراد', sort: true, num: true }, { id: 'cost', label: 'تكلفة', sort: true, num: true },
+    { id: 'margin', label: 'هامش', sort: true, num: true }, { id: 'mainDriver', label: 'أكتر سواق' }
+  ];
+  if (window.innerWidth < 760) {
+    $('#opsBody').innerHTML = '<div class="list-mobile">' + rows.map((v) =>
+      '<div class="row-card">' +
+        '<div class="top"><span>' + fmt(v.rank) + '. <span class="plate">' + esc(v.vehicle) + '</span></span><span class="num">' + fmt(v.trips) + ' نقلة</span></div>' +
+        '<div class="meta"><span>' + fmt(v.kms) + ' كم</span><span>·</span><span>' + fmt(v.activeDays) + ' يوم تشغيل</span><span>·</span><span>' + fmt(v.idleDays) + ' وقوف</span></div>' +
+        '<div class="meta"><span>إيراد ' + fmt(v.revenue) + '</span><span>·</span><span>هامش ' + fmt(v.margin) + '</span></div>' +
+        '<div class="meta"><span>أكتر سواق: ' + esc(v.mainDriver || '—') + '</span></div>' +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+  $('#opsBody').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead>' + opsHead(cols) + '</thead><tbody>' +
+    rows.map((v) =>
+      '<tr>' +
+        '<td class="num" style="color:var(--muted)">' + fmt(v.rank) + '</td>' +
+        '<td style="font-weight:800" class="plate">' + esc(v.vehicle) + '</td>' +
+        '<td class="num">' + fmt(v.trips) + '</td>' +
+        '<td class="num">' + fmt(v.kms) + '</td>' +
+        '<td class="num">' + fmt(v.activeDays) + '</td>' +
+        '<td class="num">' + fmt(v.idleDays) + '</td>' +
+        '<td class="num">' + fmt(v.avgKms) + '</td>' +
+        '<td class="num">' + fmt(v.revenue) + '</td>' +
+        '<td class="num">' + fmt(v.cost) + '</td>' +
+        '<td class="num" style="font-weight:700">' + fmt(v.margin) + '</td>' +
+        '<td class="ellipsis" style="max-width:160px">' + esc(v.mainDriver || '—') + '</td>' +
+      '</tr>'
+    ).join('') + '</tbody></table></div>' +
+    '<div class="card-sub" style="margin-top:8px">مدة الشهر المحسوبة: ' + fmt(u.windowDays) + ' يوم · أيام الوقوف = مدة الشهر − أيام فيها نقلات.</div>';
+}
+
+function renderOpsCrew(kind) {
+  const c = state.crew || {};
+  const list = sortRows((kind === 'drivers' ? c.drivers : c.tabban) || []);
+  const t = c.totals || {};
+  $('#opsKpis').innerHTML = [
+    { label: kind === 'drivers' ? 'عدد السواقين' : 'عدد التباعين', value: fmt(list.length) },
+    { label: 'إجمالي النقلات', value: fmt(list.reduce((a, x) => a + x.trips, 0)) },
+    { label: 'إجمالي الكيلومترات', value: fmt(list.reduce((a, x) => a + x.kms, 0)) },
+    { label: kind === 'drivers' ? 'إجمالي بدل السواقين' : 'إجمالي بدل التباعين', value: fmt(kind === 'drivers' ? t.driverAllowance : t.tabbanAllowance) }
+  ].map((k) => '<div class="kpi"><div class="label">' + esc(k.label) + '</div><div class="value" style="font-size:18px">' + k.value + '</div></div>').join('');
+  const cols = [
+    { id: 'rank', label: '#' }, { id: 'name', label: 'الاسم', sort: true },
+    { id: 'trips', label: 'نقلات', sort: true, num: true }, { id: 'kms', label: 'كم', sort: true, num: true },
+    { id: 'activeDays', label: 'أيام', sort: true, num: true }, { id: 'avgKms', label: 'متوسط كم/نقلة', sort: true, num: true },
+    { id: 'revenue', label: 'إيراد', sort: true, num: true }, { id: 'allowance', label: 'إجمالي البدل', sort: true, num: true }
+  ];
+  if (window.innerWidth < 760) {
+    $('#opsBody').innerHTML = '<div class="list-mobile">' + list.map((x) =>
+      '<div class="row-card">' +
+        '<div class="top"><span>' + fmt(x.rank) + '. ' + esc(x.name) + '</span><span class="num">' + fmt(x.trips) + ' نقلة</span></div>' +
+        '<div class="meta"><span>' + fmt(x.kms) + ' كم</span><span>·</span><span>' + fmt(x.activeDays) + ' يوم</span><span>·</span><span>متوسط ' + fmt(x.avgKms) + ' كم</span></div>' +
+        '<div class="meta"><span>إيراد ' + fmt(x.revenue) + '</span><span>·</span><span>بدل ' + fmt(x.allowance) + '</span></div>' +
+      '</div>'
+    ).join('') + '</div>';
+    return;
+  }
+  $('#opsBody').innerHTML =
+    '<div class="table-wrap"><table class="data"><thead>' + opsHead(cols) + '</thead><tbody>' +
+    list.map((x) =>
+      '<tr>' +
+        '<td class="num" style="color:var(--muted)">' + fmt(x.rank) + '</td>' +
+        '<td style="font-weight:800">' + esc(x.name) + '</td>' +
+        '<td class="num">' + fmt(x.trips) + '</td>' +
+        '<td class="num">' + fmt(x.kms) + '</td>' +
+        '<td class="num">' + fmt(x.activeDays) + '</td>' +
+        '<td class="num">' + fmt(x.avgKms) + '</td>' +
+        '<td class="num">' + fmt(x.revenue) + '</td>' +
+        '<td class="num" style="font-weight:700">' + fmt(x.allowance) + '</td>' +
+      '</tr>'
+    ).join('') + '</tbody></table></div>';
+}
+
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-otab]');
+  if (tab) {
+    state.opsTab = tab.dataset.otab;
+    state.opsSort = { col: 'trips', dir: 'desc' };
+    renderOps();
+    return;
+  }
+  const sortEl = e.target.closest('[data-osort]');
+  if (sortEl) {
+    const col = sortEl.dataset.osort;
+    const s = state.opsSort || { col: 'trips', dir: 'desc' };
+    state.opsSort = { col: col, dir: s.col === col && s.dir === 'desc' ? 'asc' : 'desc' };
+    renderOps();
+  }
+});
+</script>
+<script>
+/* ============================================================================
+   ربط الأسطول: الرأس | المقطورة | السواق
+   الرأس أساس كل حساب — المقطورة والسواق ربط بيتغيّر.
+   ============================================================================ */
+state.links = state.links || null;
+
+function plateHtml(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (!t) return '';
+  return '<span class="plate">' + esc(t) + '</span>';
+}
+
+function linkCanEdit() {
+  const r = (state.user && (state.user.role || state.user.roleName)) || '';
+  return r === 'Admin' || r === 'Editor';
+}
+
+async function loadLinks(force) {
+  const box = $('#linksBox');
+  if (!box) return;
+  if (state.links && !force) { renderLinks(); return; }
+  box.innerHTML = loadingHtml('جاري تحميل ربط الأسطول...');
+  try {
+    state.links = await callApi('fleetLinks', {});
+  } catch (e) {
+    state.links = { error: e.message, rows: [], refs: {} };
+  }
+  renderLinks();
+}
+
+function renderLinks() {
+  const box = $('#linksBox');
+  if (!box) return;
+  const d = state.links || {};
+  if (d.error) { box.innerHTML = emptyHtml('تعذّر التحميل', d.error); return; }
+  const rows = d.rows || [];
+  const refs = d.refs || { heads: [], trailers: [], drivers: [] };
+  const canEdit = linkCanEdit();
+  const linked = rows.filter((r) => r.trailer && r.driver).length;
+  const noTrailer = rows.filter((r) => !r.trailer).length;
+  const noDriver = rows.filter((r) => !r.driver).length;
+
+  const kpis = [
+    { label: 'رؤوس مربوطة', value: fmt(rows.length), cls: 'k-navy' },
+    { label: 'ربط كامل (مقطورة + سواق)', value: fmt(linked), cls: 'k-ok' },
+    { label: 'بدون مقطورة', value: fmt(noTrailer), cls: 'k-warn' },
+    { label: 'بدون سواق', value: fmt(noDriver), cls: 'k-bad' }
+  ].map((k) => '<div class="kpi ' + k.cls + '"><div class="label">' + esc(k.label) + '</div><div class="value">' + k.value + '</div></div>').join('');
+
+  const head =
+    '<div class="table-wrap"><table class="data"><thead><tr>' +
+    '<th>الرأس</th><th>المقطورة الحالية</th><th>السواق الحالي</th><th class="hide-sm">الحالة</th>' +
+    '<th class="hide-md">آخر تغيير</th><th class="hide-md">مين غيّره</th><th></th>' +
+    '</tr></thead><tbody>';
+
+  const body = rows.map((r) => {
+    const act = canEdit
+      ? '<button class="btn btn-ghost btn-sm" data-link-edit="' + esc(r.head) + '">تعديل</button>' +
+        (r.trailer || r.driver ? ' <button class="btn btn-ghost btn-sm" data-link-clear="' + esc(r.head) + '">فك الربط</button>' : '')
+      : '<span class="badge b-mute">عرض فقط</span>';
+    return '<tr>' +
+      '<td><b>' + plateHtml(r.head) + '</b></td>' +
+      '<td>' + (r.trailer ? plateHtml(r.trailer) + (r.trailerCode ? ' <span class="badge b-mute plate">' + esc(r.trailerCode) + '</span>' : '') : '<span class="badge b-warn">—</span>') + '</td>' +
+      '<td>' + (r.driver ? esc(r.driver) + (r.driverCode ? ' <span class="badge b-mute plate">' + esc(r.driverCode) + '</span>' : '') : '<span class="badge b-warn">مفيش</span>') + '</td>' +
+      '<td class="hide-sm">' + (r.status ? esc(r.status) : '—') + '</td>' +
+      '<td class="hide-md">' + (r.at ? esc(r.at) : '—') + '</td>' +
+      '<td class="hide-md">' + (r.by ? esc(r.by) : '—') + '</td>' +
+      '<td style="white-space:nowrap">' + act + '</td>' +
+      '</tr>';
+  }).join('');
+
+  const noTrailerData = !((refs.trailers || []).length);
+  const trailerNote = noTrailerData
+    ? '<div class="card-sub" style="margin-top:10px;color:#b45309">مفيش بيانات مقطورات في «اكود النقل» — بيتعرض «—» لحد ما تتضاف أرقام المقطورات في الشيت.</div>'
+    : '';
+  const missing = (d.missing || []).length;
+  const missingNote = missing
+    ? '<div class="card-sub" style="margin-top:10px">فيه ' + fmt(missing) + ' رأس في الشيتات لسه مش مربوط — اضغط «+ ربط رأس» لإضافته.</div>'
+    : '';
+
+  box.innerHTML = '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px">' + kpis + '</div>' +
+    (canEdit ? '<div style="margin-bottom:10px"><button class="btn btn-primary btn-sm" id="addLinkBtn">+ ربط رأس</button></div>' : '') +
+    (rows.length ? head + body + '</tbody></table></div>' : emptyHtml('مفيش ربط مسجّل لسه')) + trailerNote + missingNote;
+
+  const addBtn = $('#addLinkBtn', box);
+  if (addBtn) addBtn.addEventListener('click', () => openLinkModal(null));
+  box.querySelectorAll('[data-link-edit]').forEach((b) => b.addEventListener('click', () => openLinkModal(b.dataset.linkEdit)));
+  box.querySelectorAll('[data-link-clear]').forEach((b) => b.addEventListener('click', () => clearLink(b.dataset.linkClear)));
+  const logBtn = $('#linkLogAllBtn');
+  if (logBtn && !logBtn.dataset.bound) {
+    logBtn.dataset.bound = '1';
+    logBtn.addEventListener('click', () => openLinkLog(''));
+  }
+}
+
+function optionsHtml(list, selected, placeholder) {
+  const arr = (list || []).map((it) => (typeof it === 'string' ? { code: it, name: it } : it));
+  const seen = {};
+  let out = '<option value="">' + esc(placeholder) + '</option>';
+  arr.forEach((it) => {
+    const v = it.code || it.name;
+    if (!v || seen[v]) return;
+    seen[v] = 1;
+    out += '<option value="' + esc(v) + '"' + (String(selected || '') === String(v) ? ' selected' : '') + '>' +
+      esc(it.name || v) + (it.code && it.name && it.code !== it.name ? ' — ' + esc(it.code) : '') + '</option>';
+  });
+  if (selected && !seen[String(selected)]) out += '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' (غير موجود في القوائم)</option>';
+  return out;
+}
+
+function openLinkModal(head) {
+  const d = state.links || {};
+  const refs = d.refs || { heads: [], trailers: [], drivers: [] };
+  const cur = (d.rows || []).filter((r) => r.head === head)[0] || { head: head || '', trailer: '', trailerCode: '', driver: '', driverCode: '', status: '', note: '' };
+  const isNew = !head;
+  const body =
+    '<div class="field"><label>الرأس (رقم السيارة)</label>' +
+      (isNew
+        ? '<select id="lkHead">' + optionsHtml(refs.heads, '', 'اختر الرأس') + '</select>'
+        : '<input type="text" id="lkHead" value="' + esc(cur.head) + '" readonly>') +
+      '<div class="hint">الرأس ثابت — كل الحسابات عليه.</div></div>' +
+    '<div class="field"><label>المقطورة</label><select id="lkTrailer">' + optionsHtml(refs.trailers, cur.trailer, 'مفيش مقطورة') + '</select></div>' +
+    '<div class="field"><label>كود المقطورة</label><input type="text" id="lkTrailerCode" value="' + esc(cur.trailerCode) + '" placeholder="اختياري"></div>' +
+    '<div class="field"><label>السواق</label><select id="lkDriver">' + optionsHtml(refs.drivers, cur.driver, 'مفيش سواق') + '</select></div>' +
+    '<div class="field"><label>كود السواق</label><input type="text" id="lkDriverCode" value="' + esc(cur.driverCode) + '" placeholder="اختياري"></div>' +
+    '<div class="field"><label>الحالة</label><select id="lkStatus">' +
+      ['', 'متاحة', 'مشغولة', 'واقفة'].map((s) => '<option value="' + s + '"' + (cur.status === s ? ' selected' : '') + '>' + (s || 'بدون') + '</option>').join('') +
+    '</select></div>' +
+    '<div class="field"><label>ملاحظة</label><input type="text" id="lkNote" value="' + esc(cur.note) + '" placeholder="مثال: تسليم العربية من سواق لسواق"></div>';
+
+  openModal({
+    title: isNew ? 'ربط رأس جديد' : 'تعديل ربط الرأس ' + esc(cur.head),
+    body: body,
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button>' +
+      (isNew ? '' : '<button class="btn btn-ghost" id="lkLogBtn">السجل</button>') +
+      '<button class="btn btn-primary" id="lkSave">حفظ</button>',
+    onMount: (root) => {
+      const logBtn = $('#lkLogBtn', root);
+      if (logBtn) logBtn.addEventListener('click', () => { closeModal(); openLinkLog(cur.head); });
+      $('#lkSave', root).addEventListener('click', async () => {
+        const item = {
+          head: $('#lkHead', root).value.trim(),
+          trailer: $('#lkTrailer', root).value.trim(),
+          trailerCode: $('#lkTrailerCode', root).value.trim(),
+          driver: $('#lkDriver', root).value.trim(),
+          driverCode: $('#lkDriverCode', root).value.trim(),
+          status: $('#lkStatus', root).value,
+          note: $('#lkNote', root).value.trim()
+        };
+        if (!item.head) { toast('اختر الرأس الأول', 'err'); return; }
+        await submitLink(item, root);
+      });
+    }
+  });
+}
+
+async function submitLink(item, root) {
+  try {
+    const res = await callApi('saveFleetLink', { item: item });
+    if (res && res.conflict) {
+      const names = (res.conflicts || []).map((c) => (c.type === 'trailer' ? 'المقطورة ' : 'السواق ') + c.value + ' مربوط بالعربية ' + c.head).join('، ');
+      openModal({
+        title: 'الربط مستخدم بالفعل',
+        body: '<div class="empty">' + esc(names) + '</div><div class="hint">تحب تنقل الربط للرأس ' + esc(item.head) + ' وتفكّه من العربية التانية؟</div>',
+        footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="lkForce">انقل الربط</button>',
+        onMount: (r2) => {
+          $('#lkForce', r2).addEventListener('click', async () => {
+            try {
+              const res2 = await callApi('saveFleetLink', { item: Object.assign({}, item, { force: true }) });
+              state.links = Object.assign({}, state.links, { rows: res2.rows });
+              closeModal();
+              if (root) closeModal();
+              renderLinks();
+              toast('تم نقل الربط للرأس ' + item.head, 'ok');
+            } catch (e) { toast(e.message, 'err'); }
+          });
+        }
+      });
+      return;
+    }
+    state.links = Object.assign({}, state.links, { rows: res.rows });
+    closeModal();
+    renderLinks();
+    toast('تم حفظ ربط الرأس ' + item.head, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function clearLink(head) {
+  const cur = ((state.links || {}).rows || []).filter((r) => r.head === head)[0];
+  if (!cur) return;
+  openModal({
+    title: 'فك ربط الرأس ' + head,
+    body: '<div class="empty">هيتشال من العربية دي: ' + esc([cur.trailer ? 'المقطورة ' + cur.trailer : '', cur.driver ? 'السواق ' + cur.driver : ''].filter(Boolean).join(' و ')) + '</div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-danger" id="lkClear">فك الربط</button>',
+    onMount: (root) => {
+      $('#lkClear', root).addEventListener('click', async () => {
+        try {
+          const res = await callApi('saveFleetLink', { item: { head: head, trailer: '', trailerCode: '', driver: '', driverCode: '', status: cur.status, note: cur.note } });
+          state.links = Object.assign({}, state.links, { rows: res.rows });
+          closeModal();
+          renderLinks();
+          toast('تم فك الربط', 'ok');
+        } catch (e) { toast(e.message, 'err'); }
+      });
+    }
+  });
+}
+
+async function openLinkLog(head) {
+  let rows = [];
+  try {
+    const res = await callApi('linkLog', { head: head || '' });
+    rows = res.rows || [];
+  } catch (e) { toast(e.message, 'err'); return; }
+  const body = rows.length
+    ? '<div class="table-wrap"><table class="data"><thead><tr><th>التاريخ</th><th>الرأس</th><th>الحقل</th><th>القديم</th><th>الجديد</th><th>بواسطة</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr><td class="num">' + esc(r.at) + '</td><td>' + plateHtml(r.head) + '</td><td>' + esc(r.field) + '</td><td>' + esc(r.from || '—') + '</td><td>' + esc(r.to || '—') + '</td><td>' + esc(r.by) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : emptyHtml('مفيش تغييرات مسجلة');
+  openModal({ title: head ? 'سجل ربط الرأس ' + esc(head) : 'سجل تغييرات الربط', body: body, footer: '<button class="btn btn-ghost" data-close="1">إغلاق</button>' });
+}
+</script>
+<script>
+/* ============================================================================
+   إعدادات الشهر: سعر كيلومتر الشهر + بدل افتراضي للسواق والتباع
+   ============================================================================ */
+state.monthSettings = state.monthSettings || null;
+
+function isAdminRole() {
+  const r = (state.user && (state.user.role || state.user.roleName)) || '';
+  return r === 'Admin';
+}
+
+async function loadMonthSettings(force) {
+  const box = $('#monthSetBox');
+  if (!box) return;
+  if (state.monthSettings && !force) { renderMonthSettings(); return; }
+  box.innerHTML = loadingHtml('جاري تحميل إعدادات الشهور...');
+  try {
+    const res = await callApi('monthSettings', {});
+    state.monthSettings = res.settings || {};
+  } catch (e) {
+    state.monthSettings = { error: e.message };
+  }
+  renderMonthSettings();
+}
+
+function renderMonthSettings() {
+  const box = $('#monthSetBox');
+  if (!box) return;
+  const all = state.monthSettings || {};
+  if (all.error) { box.innerHTML = emptyHtml('تعذّر التحميل', all.error); return; }
+  const admin = isAdminRole();
+  const cur = all[state.month] || null;
+  const hasKm = !!(cur && cur.kmPrice);
+  const months = Object.keys(all).sort().reverse();
+  const sel = [state.month].concat(months.filter((m) => m !== state.month));
+
+  box.innerHTML =
+    '<div class="form-grid">' +
+      '<div class="field"><label>الشهر</label><select id="msMonth">' +
+        sel.map((m) => '<option value="' + esc(m) + '"' + (m === state.month ? ' selected' : '') + '>' + esc(m) + '</option>').join('') +
+      '</select></div>' +
+      '<div class="field"><label>سعر الكيلومتر (ج.م)</label>' +
+        '<input id="msKm" type="number" step="0.01" min="0" inputmode="decimal" value="' + (hasKm ? cur.kmPrice : '') + '"' + (admin ? '' : ' disabled') + ' placeholder="مثال 12.50">' +
+        '<div class="hint">بيتغيّر كل شهر — من غيره مفيش تكلفة ولا ربح.</div></div>' +
+      '<div class="field"><label>بدل افتراضي للسواق</label>' +
+        '<input id="msDrv" type="number" step="0.01" min="0" inputmode="decimal" value="' + (cur && cur.driverDefault != null ? cur.driverDefault : '') + '"' + (admin ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label>بدل افتراضي للتباع</label>' +
+        '<input id="msTab" type="number" step="0.01" min="0" inputmode="decimal" value="' + (cur && cur.tabbanDefault != null ? cur.tabbanDefault : '') + '"' + (admin ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label>ملاحظة</label>' +
+        '<input id="msNote" type="text" value="' + esc(cur ? cur.note : '') + '"' + (admin ? '' : ' disabled') + ' placeholder="اختياري"></div>' +
+    '</div>' +
+    (hasKm
+      ? '<div class="card-sub" style="margin-top:6px">آخر تحديث: ' + esc(cur.at) + ' — ' + esc(cur.by) + '</div>'
+      : '<div class="card-sub" style="margin-top:6px;color:#b45309">سعر الكيلومتر مش متسجل للشهر ده — التكلفة والربح بيظهروا «—» لحد ما تسجله.</div>') +
+    (admin ? '<div style="margin-top:12px"><button class="btn btn-primary btn-sm" id="msSave">حفظ إعدادات الشهر</button></div>' : '<div class="card-sub" style="margin-top:10px">التعديل للأدمن بس.</div>');
+
+  const saveBtn = $('#msSave', box);
+  if (saveBtn) saveBtn.addEventListener('click', saveMonthSettings);
+  const mSel = $('#msMonth', box);
+  if (mSel) mSel.addEventListener('change', () => {
+    state.month = mSel.value;
+    try { localStorage.setItem('tr26.month', state.month); } catch (e) {}
+    renderMonthSettings();
+  });
+}
+
+async function saveMonthSettings() {
+  const item = {
+    month: $('#msMonth').value,
+    kmPrice: $('#msKm').value,
+    driverDefault: $('#msDrv').value,
+    tabbanDefault: $('#msTab').value,
+    note: $('#msNote').value
+  };
+  try {
+    const res = await callApi('saveMonthSettings', { item: item });
+    state.monthSettings = res.settings || {};
+    renderMonthSettings();
+    toast('تم حفظ إعدادات شهر ' + item.month, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+</script>
+<script>
+/* ------------------------------ التقارير ------------------------------ */
+const REPORT_TABS = [
+  { id: 'sectors', label: 'تكلفة الإدارات' },
+  { id: 'allowances', label: 'بدلات السائقين والتباعين' },
+  { id: 'policies', label: 'تجميع البوالص' }
+];
+
+async function loadReports(force) {
+  if (state.reports && !force) { renderReports(); return; }
+  $('#reportBody').innerHTML = loadingHtml('جاري تجميع التقرير...');
+  const res = await callApi('reports', { month: state.month });
+  state.reports = res;
+  renderReports();
+}
+
+function renderReports() {
+  const r = state.reports;
+  if (!r) return;
+  $('#reportMonthLabel').textContent = 'شهر ' + r.month;
+  $('#reportTabs').innerHTML = REPORT_TABS.map((t) =>
+    '<button class="chip' + (state.reportTab === t.id ? ' active' : '') + '" data-rtab="' + t.id + '">' + esc(t.label) + '</button>'
+  ).join('');
+
+  const body = $('#reportBody');
+  if (state.reportTab === 'sectors') {
+    body.innerHTML =
+      '<div class="card-head"><h2 style="font-size:14px">إجمالي تكلفة كل إدارة</h2><div class="spacer"></div>' +
+      '<button class="btn btn-ghost btn-sm" data-export="sectors-csv">CSV</button>' +
+      '<button class="btn btn-ghost btn-sm" data-export="sectors-xls">Excel</button></div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th>الإدارة</th><th>عدد النقلات</th><th>سعر النقلات</th><th>بدل السائقين</th><th>بدل التباعين</th><th>الإجمالي</th><th>متوسط النقلة</th><th>مركز التكلفة</th><th>بدون سعر</th>' +
+      '</tr></thead><tbody>' +
+      (r.sectors || []).map((s) =>
+        '<tr><td style="font-weight:700">' + esc(s.sector) + '</td><td class="num">' + fmt(s.trips) + '</td>' +
+        '<td class="num">' + fmt(s.price) + '</td><td class="num">' + fmt(s.driverAllow) + '</td>' +
+        '<td class="num">' + fmt(s.tabbanAllow) + '</td><td class="num" style="font-weight:800">' + fmt(s.total) + '</td>' +
+        '<td class="num">' + fmt(s.avg) + '</td><td class="num">' + esc(s.costCenter || '—') + '</td>' +
+        '<td class="num">' + (s.unpriced ? '<span class="badge b-warn">' + fmt(s.unpriced) + '</span>' : '—') + '</td></tr>'
+      ).join('') +
+      '</tbody><tfoot><tr><td>الإجمالي</td><td class="num">' + fmt(r.totals.trips) + '</td><td class="num">' + fmt(r.totals.price) + '</td>' +
+      '<td class="num">' + fmt(r.totals.driverAllow) + '</td><td class="num">' + fmt(r.totals.tabbanAllow) + '</td>' +
+      '<td class="num">' + fmt(r.totals.total) + '</td><td colspan="3"></td></tr></tfoot></table></div>' +
+      (r.unpriced && r.unpriced.length
+        ? '<div class="warn-note" style="margin-top:10px">فيه ' + fmt(r.unpriced.length) + ' نقلة من غير سعر مطابق في تاب البدل — دي بتقلل دقة التقرير. راجعها من شاشة خطة التحميل بفلتر «بدون سعر».</div>'
+        : '');
+    return;
+  }
+
+  if (state.reportTab === 'allowances') {
+    body.innerHTML =
+      '<div class="card-head"><h2 style="font-size:14px">بدلات السائقين</h2><div class="spacer"></div>' +
+      '<button class="btn btn-ghost btn-sm" data-export="drivers-csv">CSV</button>' +
+      '<button class="btn btn-ghost btn-sm" data-export="drivers-xls">Excel</button></div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>السائق</th><th>عدد النقلات</th><th>بدل السائق</th><th>بدل التباع</th><th>الإجمالي</th></tr></thead><tbody>' +
+      (r.drivers || []).map((d) =>
+        '<tr><td>' + esc(d.name) + '</td><td class="num">' + fmt(d.trips) + '</td><td class="num">' + fmt(d.driverAllow) + '</td>' +
+        '<td class="num">' + fmt(d.tabbanAllow) + '</td><td class="num" style="font-weight:800">' + fmt(d.total) + '</td></tr>'
+      ).join('') +
+      '</tbody><tfoot><tr><td>الإجمالي</td><td class="num">' + fmt(r.totals.trips) + '</td><td class="num">' + fmt(r.totals.driverAllow) + '</td>' +
+      '<td class="num">' + fmt(r.totals.tabbanAllow) + '</td><td class="num">' + fmt(r.totals.total) + '</td></tr></tfoot></table></div>' +
+      '<div class="sec-title">بدلات التباعين (نسبة ' + fmt((r.totals.tabbanRatio || 0.35) * 100) + '% من بدل السائق)</div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>التباع</th><th>عدد النقلات</th><th>إجمالي بدل التباع</th></tr></thead><tbody>' +
+      (r.tabbans || []).map((t) =>
+        '<tr><td>' + esc(t.name) + '</td><td class="num">' + fmt(t.trips) + '</td><td class="num" style="font-weight:800">' + fmt(t.tabbanAllow) + '</td></tr>'
+      ).join('') +
+      '</tbody></table></div>';
+    return;
+  }
+
+  const ps = r.policiesSummary || {};
+  body.innerHTML =
+    '<div class="card-head"><h2 style="font-size:14px">تجميع البوالص</h2><div class="spacer"></div>' +
+    '<button class="btn btn-ghost btn-sm" data-export="policies-csv">CSV</button>' +
+    '<button class="btn btn-ghost btn-sm" data-export="policies-xls">Excel</button></div>' +
+    '<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">' +
+      '<div class="kpi"><div class="label">عدد البوالص</div><div class="value" style="font-size:18px">' + fmt(ps.count) + '</div></div>' +
+      '<div class="kpi"><div class="label">دلفريات داخل بوالص</div><div class="value" style="font-size:18px">' + fmt(ps.deliveries) + '</div></div>' +
+      '<div class="kpi"><div class="label">بوالص متعددة الدلفري</div><div class="value" style="font-size:18px">' + fmt(ps.multiDelivery) + '</div></div>' +
+      '<div class="kpi"><div class="label">إجمالي التكلفة</div><div class="value" style="font-size:18px">' + fmt(ps.total) + '</div></div>' +
+    '</div>' +
+    '<div class="table-wrap"><table class="data"><thead><tr><th>البوليصة</th><th>عدد الدلفريات</th><th>تم التنفيذ</th><th>لسه</th><th>الإدارات</th><th>إجمالي التكلفة</th><th>متوسط الدلفري</th></tr></thead><tbody>' +
+    (r.policies || []).map((p) =>
+      '<tr><td style="font-weight:700">' + esc(p.policy) + '</td><td class="num">' + fmt(p.deliveries) + '</td>' +
+      '<td class="num">' + fmt(p.done) + '</td><td class="num">' + fmt(p.todo) + '</td>' +
+      '<td class="ellipsis" style="max-width:180px">' + esc(p.sectors.join(' / ') || '—') + '</td>' +
+      '<td class="num" style="font-weight:800">' + fmt(p.total) + '</td><td class="num">' + fmt(p.avgPerDelivery) + '</td></tr>'
+    ).join('') +
+    '</tbody></table></div>';
+}
+
+/* ------------------------------ التصدير ------------------------------ */
+function downloadBlob(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+}
+
+function toCsv(headers, rows) {
+  const esc2 = (v) => {
+    const s = String(v === null || v === undefined ? '' : v);
+    return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '\ufeff' + [headers].concat(rows).map((r) => r.map(esc2).join(',')).join('\r\n');
+}
+
+function toExcelXml(sheetName, headers, rows) {
+  const esc2 = (s) => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n';
+  xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
+  xml += '<Styles><Style ss:ID="h"><Font ss:Bold="1"/><Interior ss:Color="#E2E8F0" ss:Pattern="Solid"/></Style></Styles>';
+  xml += '<Worksheet ss:Name="' + esc2(sheetName) + '"><Table>';
+  xml += '<Row>' + headers.map((h) => '<Cell ss:StyleID="h"><Data ss:Type="String">' + esc2(h) + '</Data></Cell>').join('') + '</Row>';
+  rows.forEach((r) => {
+    xml += '<Row>' + r.map((c) => (typeof c === 'number' && isFinite(c)
+      ? '<Cell><Data ss:Type="Number">' + c + '</Data></Cell>'
+      : '<Cell><Data ss:Type="String">' + esc2(c) + '</Data></Cell>')).join('') + '</Row>';
+  });
+  xml += '</Table></Worksheet></Workbook>';
+  return xml;
+}
+
+function exportReport(kind) {
+  const r = state.reports;
+  if (!r) return;
+  const month = r.month;
+  let headers, rows, name;
+  if (kind.indexOf('sectors') === 0) {
+    headers = ['الإدارة', 'عدد النقلات', 'سعر النقلات', 'بدل السائقين', 'بدل التباعين', 'الإجمالي', 'متوسط النقلة', 'مركز التكلفة', 'بدون سعر'];
+    rows = (r.sectors || []).map((s) => [s.sector, s.trips, s.price, s.driverAllow, s.tabbanAllow, s.total, s.avg, s.costCenter || '', s.unpriced]);
+    name = 'تكلفة-الإدارات-' + month;
+  } else if (kind.indexOf('drivers') === 0) {
+    headers = ['السائق', 'عدد النقلات', 'بدل السائق', 'بدل التباع', 'الإجمالي'];
+    rows = (r.drivers || []).map((d) => [d.name, d.trips, d.driverAllow, d.tabbanAllow, d.total]);
+    name = 'بدلات-السائقين-' + month;
+  } else {
+    headers = ['البوليصة', 'عدد الدلفريات', 'تم التنفيذ', 'لسه', 'الإدارات', 'إجمالي التكلفة', 'متوسط الدلفري'];
+    rows = (r.policies || []).map((p) => [p.policy, p.deliveries, p.done, p.todo, p.sectors.join(' / '), p.total, p.avgPerDelivery]);
+    name = 'البوالص-' + month;
+  }
+  if (kind.indexOf('-xls') > 0) {
+    downloadBlob(toExcelXml(name, headers, rows), name + '.xls', 'application/vnd.ms-excel;charset=utf-8');
+  } else {
+    downloadBlob(toCsv(headers, rows), name + '.csv', 'text/csv;charset=utf-8');
+  }
+  toast('تم تنزيل الملف', 'ok');
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-rtab]');
+  if (t) { state.reportTab = t.dataset.rtab; renderReports(); return; }
+  const ex = e.target.closest('[data-export]');
+  if (ex) exportReport(ex.dataset.export);
+});
+
+/* ------------------------------ الإعدادات ------------------------------ */
+async function loadSettings() {
+  const s = state.settings || {};
+  $('#setTabban').value = s.tabbanRatio !== undefined ? s.tabbanRatio : 0.35;
+  $('#setCompany').value = s.companyName || '';
+  $('#setCurrency').value = s.currency || 'ج.م';
+  $('#setAllowNoPrice').value = String(s.allowSaveWithoutPrice !== false);
+  $('#setCopyFormulas').value = String(s.autoCopyKmsFormulas !== false);
+  $('#setUniquePolicy').value = String(s.enforceUniquePolicy !== false);
+  $('#setDefaultMonth').innerHTML = state.months.map((m) => '<option value="' + esc(m) + '"' + (m === (s.defaultMonth || state.month) ? ' selected' : '') + '>' + esc(m) + '</option>').join('');
+  if (state.user && state.user.role === 'Admin') {
+    await loadUsers();
+  }
+}
+
+async function loadUsers() {
+  try {
+    const res = await callApi('users');
+    $('#usersList').innerHTML =
+      '<div class="table-wrap"><table class="data"><thead><tr><th>المستخدم</th><th>الاسم</th><th>الصلاحية</th><th>آخر دخول</th><th></th></tr></thead><tbody>' +
+      (res.users || []).map((u) =>
+        '<tr><td style="font-weight:700">' + esc(u.username) + '</td><td>' + esc(u.name) + '</td>' +
+        '<td><span class="badge ' + (u.role === 'Admin' ? 'b-info' : u.role === 'Editor' ? 'b-ok' : 'b-mute') + '">' + esc(u.role) + '</span></td>' +
+        '<td class="num">' + esc(u.lastLogin || '—') + '</td>' +
+        '<td><button class="btn btn-ghost btn-sm" data-user="' + esc(u.username) + '">تعديل</button></td></tr>'
+      ).join('') +
+      '</tbody></table></div>';
+  } catch (err) {
+    $('#usersList').innerHTML = '<div class="danger-note">' + esc(err.message) + '</div>';
+  }
+}
+
+function openUserModal(username) {
+  const isNew = !username;
+  openModal({
+    title: isNew ? 'مستخدم جديد' : 'تعديل مستخدم',
+    body:
+      '<div class="field"><label>اسم المستخدم</label><input id="uName" type="text" value="' + esc(username || '') + '"' + (isNew ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label>الاسم الظاهر</label><input id="uDisplay" type="text"></div>' +
+      '<div class="field"><label>الصلاحية</label><select id="uRole"><option value="Editor">Editor — إدخال وتعديل</option><option value="Viewer">Viewer — قراءة فقط</option><option value="Admin">Admin — كل الصلاحيات</option></select></div>' +
+      '<div class="field"><label>كلمة المرور</label><input id="uPass" type="password" placeholder="' + (isNew ? 'مطلوبة' : 'اتركها فاضية لو مش هتتغير') + '"><div class="hint">٨ حروف على الأقل — المستخدم هيغيرها أول دخول</div></div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="uSave">حفظ</button>',
+    onMount: (root) => {
+      $('#uSave', root).addEventListener('click', async () => {
+        const user = {
+          username: $('#uName', root).value.trim(),
+          name: $('#uDisplay', root).value.trim(),
+          role: $('#uRole', root).value,
+          password: $('#uPass', root).value
+        };
+        const ok = await confirmDialog({ title: 'تأكيد', message: 'هيتم حفظ بيانات المستخدم ' + user.username + ' بصلاحية ' + user.role + '.', confirmText: 'حفظ' });
+        if (!ok) return;
+        try {
+          await callApi('saveUser', { user: user });
+          closeModal();
+          toast('تم الحفظ', 'ok');
+          await loadUsers();
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }
+  });
+}
+
+$('#settingsForm') && $('#settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const settings = {
+    tabbanRatio: Number($('#setTabban').value),
+    companyName: $('#setCompany').value.trim(),
+    currency: $('#setCurrency').value.trim(),
+    defaultMonth: $('#setDefaultMonth').value,
+    allowSaveWithoutPrice: $('#setAllowNoPrice').value === 'true',
+    autoCopyKmsFormulas: $('#setCopyFormulas').value === 'true',
+    enforceUniquePolicy: $('#setUniquePolicy').value === 'true'
+  };
+  if (!(settings.tabbanRatio >= 0 && settings.tabbanRatio <= 1)) {
+    toast('نسبة بدل التباع لازم تكون بين 0 و 1 (مثال 0.35)', 'err');
+    return;
+  }
+  const ok = await confirmDialog({
+    title: 'تأكيد حفظ الإعدادات',
+    message: 'هيتم تحديث تاب «الإعدادات» في الشيت. النسبة الجديدة بتتطبق على النقلات الجديدة فقط، مش على المسجلة قبل كده.',
+    confirmText: 'حفظ'
+  });
+  if (!ok) return;
+  try {
+    const res = await callApi('saveSettings', { settings: settings });
+    state.settings = res.settings;
+    toast('تم حفظ الإعدادات', 'ok');
+    state.trips = [];
+    state.dash = null;
+    state.reports = null;
+  } catch (err) { toast(err.message, 'err'); }
+});
+
+$('#addUserBtn') && $('#addUserBtn').addEventListener('click', () => openUserModal(''));
+document.addEventListener('click', (e) => {
+  const u = e.target.closest('[data-user]');
+  if (u) openUserModal(u.dataset.user);
+});
+
+$('#backfillBtn') && $('#backfillBtn').addEventListener('click', async () => {
+  const ok = await confirmDialog({
+    title: 'ترحيل حالة الصفوف القديمة',
+    message: 'هيتم ملء عمود «الحالة» للصفوف اللي الحالة فيها فاضية بس، في تاب ' + state.month + '. الصفوف اللي فيها حالة مسجلة مش هتتغير.',
+    note: 'العملية دي بتكتب في الشيت. خد نسخة احتياطية قبلها لو حابب.',
+    confirmText: 'تنفيذ'
+  });
+  if (!ok) return;
+  try {
+    const res = await callApi('backfillStatus', { month: state.month });
+    toast('تم ترحيل ' + fmt(res.updated) + ' صف', 'ok');
+    await loadTrips(true);
+    state.dash = null;
+  } catch (err) { toast(err.message, 'err'); }
+});
+
+$('#changePassBtn') && $('#changePassBtn').addEventListener('click', () => {
+  openModal({
+    title: 'تغيير كلمة المرور',
+    body:
+      '<div class="field"><label>كلمة المرور الحالية</label><input id="cpOld2" type="password"></div>' +
+      '<div class="field"><label>كلمة المرور الجديدة</label><input id="cpNew3" type="password"><div class="hint">٨ حروف على الأقل</div></div>' +
+      '<div class="field"><label>تأكيد كلمة المرور الجديدة</label><input id="cpNew4" type="password"></div>',
+    footer: '<button class="btn btn-ghost" data-close="1">إلغاء</button><button class="btn btn-primary" id="cpSave2">حفظ</button>',
+    onMount: (root) => {
+      $('#cpSave2', root).addEventListener('click', async () => {
+        const n1 = $('#cpNew3', root).value, n2 = $('#cpNew4', root).value;
+        if (n1.length < 8) { toast('كلمة المرور الجديدة لازم تكون ٨ حروف على الأقل', 'err'); return; }
+        if (n1 !== n2) { toast('كلمتا المرور غير متطابقتين', 'err'); return; }
+        try {
+          await callApi('changePassword', { currentPassword: $('#cpOld2', root).value, newPassword: n1 });
+          closeModal();
+          toast('تم تغيير كلمة المرور', 'ok');
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }
+  });
+});
+</script>
+</body>
+</html>
